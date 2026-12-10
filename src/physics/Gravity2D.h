@@ -2,8 +2,8 @@
 
 #include "GravityModel.h"
 
-class Gravity4D : public GravityModel {
+class Gravity2D : public GravityModel {
 public:
-    explicit Gravity4D(double gravitationalConstant);
+    explicit Gravity2D(double gravitationalConstant);
     std::size_t dimension() const override;
 };

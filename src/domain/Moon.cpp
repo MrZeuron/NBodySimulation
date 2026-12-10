@@ -8,7 +8,7 @@ Appearance Moon::appearance() const {
     Appearance result = CelestialBody::appearance();
     result.symbol = 'm';
     result.surface = SurfaceStyle::Cratered;
-    result.radius = 0.35;
+    result.radius = 0.15;
     result.color = {160, 160, 170};
     return result;
 }

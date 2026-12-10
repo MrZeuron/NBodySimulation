@@ -1,7 +1,7 @@
 #pragma once
-#include "CelestialBody.h"
+#include "SmallBody.h"
 
-class Asteroid : public CelestialBody {
+class Asteroid : public SmallBody {
 public:
     Asteroid(double mass, const VectorND& position, const VectorND& velocity);
     Appearance appearance() const override;

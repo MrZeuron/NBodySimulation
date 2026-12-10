@@ -25,7 +25,7 @@ public:
     void setMass(double mass);
     void setPosition(const VectorND& position);
     void setVelocity(const VectorND& velocity);
-    // Атомарно задаёт пару векторов, в том числе при смене 3D/4D-сценария.
+    // Атомарно задаёт пару векторов положения и скорости.
     void setState(const VectorND& position, const VectorND& velocity);
 
 private:

@@ -1,6 +1,6 @@
 #include "EulerIntegrator.h"
 #include "Gravity3D.h"
-#include "Gravity4D.h"
+#include "Gravity2D.h"
 #include "RK4Integrator.h"
 #include "VerletIntegrator.h"
 
@@ -95,18 +95,18 @@ int main() {
     checkStep(rk4, 3, 1.375);
     checkStep(verlet, 3, 1.375);
 
-    checkStep(euler, 4, 1.0);
-    checkStep(rk4, 4, 1.375);
-    checkStep(verlet, 4, 1.375);
+    checkStep(euler, 2, 1.0);
+    checkStep(rk4, 2, 1.375);
+    checkStep(verlet, 2, 1.375);
 
     Gravity3D gravity3(1.0);
-    Gravity4D gravity4(1.0);
+    Gravity2D gravity2(1.0);
     checkGravityStep(euler, gravity3);
     checkGravityStep(rk4, gravity3);
     checkGravityStep(verlet, gravity3);
-    checkGravityStep(euler, gravity4);
-    checkGravityStep(rk4, gravity4);
-    checkGravityStep(verlet, gravity4);
+    checkGravityStep(euler, gravity2);
+    checkGravityStep(rk4, gravity2);
+    checkGravityStep(verlet, gravity2);
 
     std::vector<CelestialBody> emptyBodies;
     ConstantAcceleration gravity(3, 3.0);

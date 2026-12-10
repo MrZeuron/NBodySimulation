@@ -1,8 +1,16 @@
 #include "Simulation.h"
+#include "../domain/BodyCatalog.h"
 
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+
+static std::vector<CelestialBody> snapshotOf(
+    const std::vector<std::unique_ptr<CelestialBody>>& bodies) {
+    std::vector<CelestialBody> snapshot;
+    for (std::size_t i = 0; i < bodies.size(); ++i) snapshot.push_back(*bodies[i]);
+    return snapshot;
+}
 
 Simulation::Simulation(const std::vector<CelestialBody>& initialBodies,
                        const GravityModel& gravity, const Integrator& integrator,
@@ -11,9 +19,9 @@ Simulation::Simulation(const std::vector<CelestialBody>& initialBodies,
       time_(0.0), initialEnergy_(0.0) {
     requireValidStep(timeStep);
     requireValidBodies(initialBodies);
-    for (const CelestialBody& body : initialBodies) {
-        initialBodies_.push_back(body.clone());
-        bodies_.push_back(body.clone());
+    for (std::size_t i = 0; i < initialBodies.size(); ++i) {
+        initialBodies_.push_back(initialBodies[i].clone());
+        bodies_.push_back(initialBodies[i].clone());
     }
     initialEnergy_ = energyOf(initialBodies);
 }
@@ -24,7 +32,8 @@ Simulation::Simulation(const std::vector<const CelestialBody*>& initialBodies,
     : gravity_(&gravity), integrator_(&integrator), timeStep_(timeStep),
       time_(0.0), initialEnergy_(0.0) {
     requireValidStep(timeStep);
-    for (const CelestialBody* body : initialBodies) {
+    for (std::size_t i = 0; i < initialBodies.size(); ++i) {
+        const CelestialBody* body = initialBodies[i];
         if (body == nullptr) {
             throw std::invalid_argument("Null celestial body");
         }
@@ -38,14 +47,17 @@ Simulation::Simulation(const std::vector<const CelestialBody*>& initialBodies,
 
 std::vector<CelestialBody> Simulation::bodies() const {
     std::vector<CelestialBody> snapshot;
-    for (const std::unique_ptr<CelestialBody>& body : bodies_) {
-        snapshot.push_back(*body);
+    for (std::size_t i = 0; i < bodies_.size(); ++i) {
+        snapshot.push_back(*bodies_[i]);
     }
     return snapshot;
 }
 
 const CelestialBody& Simulation::body(std::size_t index) const {
-    return *bodies_.at(index);
+    if (index >= bodies_.size()) {
+        throw std::out_of_range("Body index is out of range");
+    }
+    return *bodies_[index];
 }
 
 std::size_t Simulation::bodyCount() const {
@@ -63,12 +75,12 @@ void Simulation::setGravityModel(const GravityModel& gravity) {
     // Проверяем новую модель до изменения текущей симуляции.
     gravity.potentialEnergy(bodies());
     std::vector<CelestialBody> initial;
-    for (const std::unique_ptr<CelestialBody>& body : initialBodies_) {
-        initial.push_back(*body);
+    for (std::size_t i = 0; i < initialBodies_.size(); ++i) {
+        initial.push_back(*initialBodies_[i]);
     }
     double kinetic = 0.0;
-    for (const CelestialBody& body : initial) {
-        kinetic += body.mass() * body.velocity().squaredNorm() / 2.0;
+    for (std::size_t i = 0; i < initial.size(); ++i) {
+        kinetic += initial[i].mass() * initial[i].velocity().squaredNorm() / 2.0;
     }
     double energy = kinetic + gravity.potentialEnergy(initial);
     if (!std::isfinite(energy)) {
@@ -94,6 +106,10 @@ double Simulation::totalEnergy() const {
     return energyOf(bodies());
 }
 
+double Simulation::circularOrbitSpeed(double combinedMass, double radius) const {
+    return gravity_->circularOrbitSpeed(combinedMass, radius);
+}
+
 void Simulation::setTimeStep(double timeStep) {
     requireValidStep(timeStep);
     timeStep_ = timeStep;
@@ -101,6 +117,56 @@ void Simulation::setTimeStep(double timeStep) {
 
 void Simulation::setIntegrator(const Integrator& integrator) {
     integrator_ = &integrator;
+}
+
+void Simulation::addBody(const CelestialBody& body) {
+    std::vector<std::unique_ptr<CelestialBody>> current;
+    for (std::size_t i = 0; i < bodies_.size(); ++i) current.push_back(bodies_[i]->clone());
+    current.push_back(body.clone());
+    mergeCollisions(current);
+    std::vector<CelestialBody> currentSnapshot = snapshotOf(current);
+    requireValidBodies(currentSnapshot);
+    energyOf(currentSnapshot);
+
+    std::vector<std::unique_ptr<CelestialBody>> initial;
+    for (std::size_t i = 0; i < initialBodies_.size(); ++i) {
+        initial.push_back(initialBodies_[i]->clone());
+    }
+    initial.push_back(body.clone());
+    mergeCollisions(initial);
+    std::vector<CelestialBody> initialSnapshot = snapshotOf(initial);
+    requireValidBodies(initialSnapshot);
+    double energy = energyOf(initialSnapshot);
+    bodies_.swap(current);
+    initialBodies_.swap(initial);
+    initialEnergy_ = energy;
+}
+
+void Simulation::setBodyMass(std::size_t index, double mass) {
+    if (index >= bodies_.size()) throw std::out_of_range("Body index is out of range");
+    std::vector<std::unique_ptr<CelestialBody>> changed;
+    for (std::size_t i = 0; i < bodies_.size(); ++i) changed.push_back(bodies_[i]->clone());
+    changed[index]->setMass(mass);
+    double energy = energyOf(snapshotOf(changed));
+    std::vector<std::unique_ptr<CelestialBody>> initial;
+    for (std::size_t i = 0; i < changed.size(); ++i) initial.push_back(changed[i]->clone());
+    bodies_.swap(changed);
+    initialBodies_.swap(initial);
+    initialEnergy_ = energy;
+}
+
+void Simulation::removeBody(std::size_t index) {
+    if (index >= bodies_.size()) throw std::out_of_range("Body index is out of range");
+    std::vector<std::unique_ptr<CelestialBody>> changed;
+    for (std::size_t i = 0; i < bodies_.size(); ++i) {
+        if (i != index) changed.push_back(bodies_[i]->clone());
+    }
+    double energy = energyOf(snapshotOf(changed));
+    std::vector<std::unique_ptr<CelestialBody>> initial;
+    for (std::size_t i = 0; i < changed.size(); ++i) initial.push_back(changed[i]->clone());
+    bodies_.swap(changed);
+    initialBodies_.swap(initial);
+    initialEnergy_ = energy;
 }
 
 void Simulation::step() {
@@ -114,8 +180,6 @@ void Simulation::step() {
             throw std::invalid_argument("Integrator changed body mass");
         }
     }
-    requireValidBodies(updated);
-
     double nextTime = time_ + timeStep_;
     if (!std::isfinite(nextTime) || nextTime <= time_) {
         throw std::overflow_error("Simulation time cannot advance");
@@ -124,19 +188,42 @@ void Simulation::step() {
     // Готовим новый набор целиком: при ошибке старое состояние сохраняется.
     std::vector<std::unique_ptr<CelestialBody>> nextBodies;
     for (std::size_t i = 0; i < updated.size(); ++i) {
-        std::unique_ptr<CelestialBody> copy = bodies_[i]->clone();
-        copy->setPosition(updated[i].position());
-        copy->setVelocity(updated[i].velocity());
-        nextBodies.push_back(std::move(copy));
+        nextBodies.push_back(bodies_[i]->clone());
+        nextBodies[i]->setState(updated[i].position(), updated[i].velocity());
     }
+    mergeCollisions(nextBodies);
+    std::vector<CelestialBody> nextSnapshot = snapshotOf(nextBodies);
+    requireValidBodies(nextSnapshot);
+    energyOf(nextSnapshot);
     bodies_.swap(nextBodies);
     time_ = nextTime;
 }
 
+void Simulation::mergeCollisions(
+    std::vector<std::unique_ptr<CelestialBody>>& bodies) const {
+    std::size_t i = 0;
+    while (i < bodies.size()) {
+        bool merged = false;
+        for (std::size_t j = i + 1; j < bodies.size(); ++j) {
+            VectorND offset = bodies[j]->position() - bodies[i]->position();
+            double contact = bodies[i]->appearance().radius +
+                             bodies[j]->appearance().radius;
+            if (offset.squaredNorm() <= contact * contact) {
+                bodies[i] = mergeBodies(*bodies[i], *bodies[j]);
+                bodies.erase(bodies.begin() + j);
+                merged = true;
+                break;
+            }
+        }
+        if (merged) i = 0;
+        else ++i;
+    }
+}
+
 void Simulation::reset() {
     std::vector<std::unique_ptr<CelestialBody>> restored;
-    for (const std::unique_ptr<CelestialBody>& body : initialBodies_) {
-        restored.push_back(body->clone());
+    for (std::size_t i = 0; i < initialBodies_.size(); ++i) {
+        restored.push_back(initialBodies_[i]->clone());
     }
     bodies_.swap(restored);
     time_ = 0.0;
@@ -150,10 +237,6 @@ void Simulation::requireValidStep(double timeStep) const {
 
 void Simulation::requireValidBodies(
     const std::vector<CelestialBody>& bodies) const {
-    if (bodies.size() < 2) {
-        throw std::invalid_argument("Simulation needs at least two bodies");
-    }
-
     for (std::size_t i = 0; i < bodies.size(); ++i) {
         if (bodies[i].position().dimension() != gravity_->dimension()) {
             throw std::invalid_argument("Body dimension does not match gravity model");

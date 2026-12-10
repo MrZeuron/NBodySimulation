@@ -1,7 +1,7 @@
 #include "RockyPlanet.h"
 
 RockyPlanet::RockyPlanet(double mass, const VectorND& position, const VectorND& velocity)
-    : Planet(mass, position, velocity, 0.7, BodyColor{100, 170, 240}) {
+    : Planet(mass, position, velocity, 0.25, BodyColor{100, 170, 240}) {
 }
 
 Appearance RockyPlanet::appearance() const {

@@ -25,9 +25,13 @@ public:
     double timeStep() const;
     double initialEnergy() const;
     double totalEnergy() const;
+    double circularOrbitSpeed(double combinedMass, double radius) const;
 
     void setTimeStep(double timeStep);
     void setIntegrator(const Integrator& integrator);
+    void addBody(const CelestialBody& body);
+    void setBodyMass(std::size_t index, double mass);
+    void removeBody(std::size_t index);
     void step();
     void reset();
 
@@ -43,4 +47,5 @@ private:
     void requireValidStep(double timeStep) const;
     void requireValidBodies(const std::vector<CelestialBody>& bodies) const;
     double energyOf(const std::vector<CelestialBody>& bodies) const;
+    void mergeCollisions(std::vector<std::unique_ptr<CelestialBody>>& bodies) const;
 };

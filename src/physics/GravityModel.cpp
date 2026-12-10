@@ -1,5 +1,6 @@
 #include "GravityModel.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -8,6 +9,23 @@ GravityModel::GravityModel(double gravitationalConstant)
     if (!std::isfinite(gravitationalConstant) || gravitationalConstant <= 0.0) {
         throw std::invalid_argument("Gravitational constant must be finite and positive");
     }
+}
+
+double GravityModel::gravitationalConstant() const {
+    return gravitationalConstant_;
+}
+
+double GravityModel::circularOrbitSpeed(double combinedMass, double radius) const {
+    if (!std::isfinite(combinedMass) || combinedMass <= 0.0 ||
+        !std::isfinite(radius) || radius <= 0.0) {
+        throw std::invalid_argument("Invalid orbit parameters");
+    }
+    double speedSquared = gravitationalConstant_ * combinedMass;
+    if (dimension() == 3) speedSquared /= radius;
+    if (!std::isfinite(speedSquared)) {
+        throw std::overflow_error("Orbit speed is not finite");
+    }
+    return std::sqrt(speedSquared);
 }
 
 std::vector<VectorND> GravityModel::calculateAccelerations(
@@ -20,11 +38,9 @@ std::vector<VectorND> GravityModel::calculateAccelerations(
         for (std::size_t j = i + 1; j < bodies.size(); ++j) {
             VectorND difference = bodies[j].position() - bodies[i].position();
             double distanceSquared = requireSquaredDistance(difference);
-
-            double denominator = distanceSquared * distanceSquared;
-            if (dimension() == 3) {
-                denominator = distanceSquared * std::sqrt(distanceSquared);
-            }
+            double effectiveSquared = std::max(distanceSquared, 1.0);
+            double denominator = effectiveSquared;
+            if (dimension() == 3) denominator *= std::sqrt(effectiveSquared);
             if (!std::isfinite(denominator) || denominator <= 0.0) {
                 throw std::overflow_error("Distance is too small for gravity calculation");
             }
@@ -58,17 +74,17 @@ double GravityModel::potentialEnergy(
         for (std::size_t j = i + 1; j < bodies.size(); ++j) {
             VectorND difference = bodies[j].position() - bodies[i].position();
             double distanceSquared = requireSquaredDistance(difference);
-
-            double denominator = 2.0 * distanceSquared;
-            if (dimension() == 3) {
-                denominator = std::sqrt(distanceSquared);
+            double pairEnergy;
+            if (distanceSquared < 1.0) {
+                pairEnergy = gravitationalConstant_ * bodies[i].mass() * bodies[j].mass() *
+                             (distanceSquared - (dimension() == 2 ? 1.0 : 3.0)) / 2.0;
+            } else if (dimension() == 2) {
+                pairEnergy = gravitationalConstant_ * bodies[i].mass() * bodies[j].mass() *
+                             std::log(std::sqrt(distanceSquared));
+            } else {
+                pairEnergy = -gravitationalConstant_ * bodies[i].mass()
+                             * bodies[j].mass() / std::sqrt(distanceSquared);
             }
-            if (!std::isfinite(denominator) || denominator <= 0.0) {
-                throw std::overflow_error("Distance is too small for energy calculation");
-            }
-
-            double pairEnergy = -gravitationalConstant_ * bodies[i].mass()
-                                * bodies[j].mass() / denominator;
             energy += pairEnergy;
             if (!std::isfinite(energy)) {
                 throw std::overflow_error("Potential energy is not finite");
@@ -89,8 +105,8 @@ void GravityModel::requireValidBodies(
 
 double GravityModel::requireSquaredDistance(const VectorND& difference) const {
     double distanceSquared = difference.squaredNorm();
-    if (!std::isfinite(distanceSquared) || distanceSquared <= 0.0) {
-        throw std::domain_error("Bodies are too close or distance is not finite");
+    if (!std::isfinite(distanceSquared)) {
+        throw std::domain_error("Distance is not finite");
     }
     return distanceSquared;
 }

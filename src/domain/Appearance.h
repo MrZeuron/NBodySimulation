@@ -7,7 +7,15 @@ struct BodyColor {
     int blue;
 };
 
-enum class SurfaceStyle { Plain, Rocky, Banded, Cratered, Irregular };
+// Каждое название обозначает один способ оформления поверхности.
+enum SurfaceStyle {
+    Plain,
+    Rocky,
+    Banded,
+    Cratered,
+    Irregular,
+    Dark
+};
 
 struct Appearance {
     char symbol = 'o';

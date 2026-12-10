@@ -1,63 +1,77 @@
-# NBodySimulation
+# Симулятор небесных тел
 
-A small C++20 simulator for gravitational interaction of multiple bodies in 3D
-and 4D Euclidean space. The current renderer is an ANSI-colored ASCII scene in
-the terminal. It uses only the C++ standard library and Windows console input.
+Программа на C++20 с окном raylib. После запуска выберите двухмерное или
+трёхмерное пространство, тип тела в раскрывающемся списке слева и место на сцене.
+Щелчок создаёт тело без начальной скорости. При перетаскивании тело остаётся
+в исходной точке, а стрелка и начальная скорость направлены в сторону,
+противоположную движению мыши. Во время паузы стрелки запуска остаются
+видимыми. Существующее тело можно выбрать щелчком: справа показаны
+его свойства, поле изменения массы и кнопка удаления.
 
-## Build and run
+## Сборка
 
-Use GCC (g++) and a Windows terminal with ANSI color support. From the project
-root, build all sources with:
+Нужны компилятор MSYS2 UCRT64 и пакет `mingw-w64-ucrt-x86_64-raylib`.
+Из корня проекта в PowerShell:
 
 ```powershell
 $sources = Get-ChildItem src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }
-g++ -std=c++20 -Wall -Wextra -pedantic -Isrc/domain -Isrc/physics -Isrc/integrators -Isrc/simulation -Isrc/visualization -Isrc/app @sources main.cpp -o simulator.exe
-```
-
-Run the two-body scenario, or add `--demo` to show every body type. Add `--4d`
-to start in four dimensions. `--frames N` runs a limited number of frames,
-which is useful for a quick smoke test.
-
-```powershell
+g++ -std=c++20 -Wall -Wextra -pedantic @sources main.cpp -lraylib -lopengl32 -lgdi32 -lwinmm -mwindows -o simulator.exe
 ./simulator.exe
-./simulator.exe --demo
-./simulator.exe --demo --4d --frames 30
 ```
 
-The initial masses, coordinates, and velocities are configured in `main.cpp`.
-The view displays time, total energy, short trajectories, labels, and different
-symbols/colors for stars, planets, moons, and asteroids.
+Папку `assets/fonts` оставьте рядом с исполняемым файлом. В ней находится
+шрифт DejaVu Sans и его лицензия.
 
-## Controls
+## Управление
 
-- `Space`: pause/resume
-- `R`: reset to the starting state
-- `1`, `2`, `3`: Euler, RK4, or Verlet integration
-- `+`, `-`: zoom the ASCII view
-- `D`: restart the same scenario in 3D or 4D
-- `[`, `]`: rotate the X/W projection in 4D
-- `Q` or `Esc`: quit
+- Слева — раскрывающиеся группы тел. Можно открыть несколько групп сразу;
+  список прокручивается колесом мыши. Выберите тело под нужной группой.
+- Внизу — ползунок скорости времени от 0,1× до 4× и кнопки выбора метода
+  интегрирования. Расчётный шаг физики остаётся постоянным.
+- ЛКМ на пустой области — поставить тело; перетаскивание ЛКМ — натянуть
+  «рогатку» в противоположную сторону от будущего полёта.
+- ЛКМ на теле — открыть его свойства. В поле массы вводятся тонны.
+  Можно писать сокращения: `1,5 млн`, `2 млрд`, `1 октлн`.
+- `WASD` или стрелки — перемещение камеры; `Ctrl` — ускорение в 2D и 3D.
+- ПКМ переключает редактор и наблюдатель. В наблюдателе нельзя ставить,
+  выбирать, удалять и изменять тела; камера остаётся доступной.
+- В 3D редакторе СКМ поворачивает свободную камеру. В 3D наблюдателе
+  мышь управляет обзором без удержания кнопки, как в игре; курсор скрыт.
+  ПКМ или `Esc` возвращает в редактор.
+- `Shift` и пробел — спуск и подъём в 3D.
+- `Page Up` и `Page Down` — расстояние размещения тела в 3D.
+- В 3D кнопка «Сечение» внизу или клавиша `G` включает и выключает
+  плоскость размещения. Когда она включена, тело ставится в точку под
+  курсором на плоскости; когда выключена — на заданной глубине вдоль луча
+  камеры. `Page Up` и `Page Down` меняют глубину во втором режиме.
+- Колесо мыши или `+` и `-` — масштаб.
+- `P` — пауза; `R` — сброс; `1`, `2`, `3` — выбор численного метода.
+- Справа для выбранного тела раз в полсекунды обновляются смещение,
+  изменение скорости и среднее ускорение за указанный интервал времени.
+- `Esc` или кнопка «Меню» — главное меню; «Выход» — закрыть программу.
 
-## Project layout
+В настройках выбираются единицы отображения скорости: **м/с** или **км/ч**.
+Сетки 2D и 3D включаются независимо в том же меню. Сетка 3D рисуется
+вблизи камеры с меньшей яркостью; плоскость размещения управляется прямо
+в симуляции и не зависит от переключателя сетки.
+Выбор действует в текущем запуске. Масса показывается в **тоннах**.
+Большие числа сокращаются как «тыс.», «млн», «млрд» и далее; научная запись
+в интерфейсе не используется. Положение, размер, время и энергия показаны
+в условных единицах сцены. Скорость выводится в м/с или км/ч по выбранной
+настройке; смена настройки не меняет движение.
 
-- `src/domain`: vectors, physical bodies, and appearance descriptions
-- `src/physics`: 3D and 4D gravity models
-- `src/integrators`: Euler, RK4, and velocity Verlet methods
-- `src/simulation`: simulation state, stepping, and reset
-- `src/visualization`: ASCII renderer and 4D projection
-- `src/app`: keyboard controls and application loop
-- `tests`: small executable checks for the components
+## Физическая модель
 
-Every body participates in the same gravity calculation. Body subclasses
-provide visual appearance data; these properties do not affect the physics.
-`Simulation` owns polymorphic body copies and borrows its gravity model and
-integrator, which must outlive it.
+Возвращён прежний масштаб учебной модели: масса звезды в каталоге равна 1,
+коэффициент притяжения равен 0,2, шаг времени равен 0,02. В 2D используется
+зависимость силы от расстояния как 1/r, в 3D — как 1/r². На расстояниях
+меньше единицы сила сглаживается.
 
-## Tests
+Одна условная единица массы при выводе соответствует примерно 1,98847
+октиллиона тонн. Для подписи скорости одна единица скорости условно
+соответствует 277 777,78 м/с. Это преобразование для интерфейса:
+внутренние расчёты остаются в прежних условных единицах. Радиусы на сцене
+показывают визуальный размер тела. При столкновении массы и импульсы
+складываются, а тип результата определяется условными порогами массы.
 
-The test sources are standalone programs. Compile each test with its required
-project sources. `tests/architecture_test.cpp` covers body polymorphism,
-integrator/model switching, reset, and 3D/4D projection behavior.
-
-The equations and interpretation of the 4D model are described in the project
-documentation used for the coursework.
+Для быстрой проверки запуска есть аргументы `--frames N` и `--2d`/`--3d`.

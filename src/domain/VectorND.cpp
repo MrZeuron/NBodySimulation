@@ -15,12 +15,12 @@ VectorND::VectorND(std::size_t dimension, double value)
     components_.fill(value);
 }
 
-VectorND VectorND::zero3() {
-    return VectorND(3);
+VectorND VectorND::zero2() {
+    return VectorND(2);
 }
 
-VectorND VectorND::zero4() {
-    return VectorND(4);
+VectorND VectorND::zero3() {
+    return VectorND(3);
 }
 
 std::size_t VectorND::dimension() const {
@@ -106,8 +106,8 @@ double VectorND::norm() const {
 }
 
 void VectorND::requireValidDimension(std::size_t dimension) const {
-    if (dimension != 3 && dimension != 4) {
-        throw std::invalid_argument("VectorND supports only 3 or 4 dimensions");
+    if (dimension != 2 && dimension != 3) {
+        throw std::invalid_argument("VectorND supports only 2 or 3 dimensions");
     }
 }
 

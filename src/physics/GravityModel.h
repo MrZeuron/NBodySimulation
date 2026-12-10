@@ -8,6 +8,8 @@
 class GravityModel {
 public:
     virtual ~GravityModel();
+    double gravitationalConstant() const;
+    double circularOrbitSpeed(double combinedMass, double radius) const;
 
     virtual std::size_t dimension() const = 0;
     virtual std::vector<VectorND> calculateAccelerations(

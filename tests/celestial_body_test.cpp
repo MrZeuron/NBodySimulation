@@ -57,7 +57,7 @@ int main() {
     requireInvalidBody(-1.0, VectorND::zero3(), VectorND::zero3());
     requireInvalidBody(std::numeric_limits<double>::infinity(),
                        VectorND::zero3(), VectorND::zero3());
-    requireInvalidBody(1.0, VectorND::zero3(), VectorND::zero4());
+    requireInvalidBody(1.0, VectorND::zero3(), VectorND::zero2());
 
     VectorND invalidPosition = VectorND::zero3();
     invalidPosition[0] = std::numeric_limits<double>::quiet_NaN();

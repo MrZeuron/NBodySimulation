@@ -1,5 +1,5 @@
 #include "Gravity3D.h"
-#include "Gravity4D.h"
+#include "Gravity2D.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -44,27 +44,27 @@ int main() {
     require(std::abs(reversedAccelerations3[1][0] - accelerations3[0][0]) < 1e-12,
             "body order changed the second 3D acceleration");
 
-    VectorND position4 = VectorND::zero4();
-    VectorND secondPosition4 = VectorND::zero4();
-    secondPosition4[3] = 2.0;
-    VectorND velocity4 = VectorND::zero4();
+    VectorND position2 = VectorND::zero2();
+    VectorND secondPosition2 = VectorND::zero2();
+    secondPosition2[1] = 2.0;
+    VectorND velocity2 = VectorND::zero2();
 
-    std::vector<CelestialBody> bodies4;
-    bodies4.push_back(CelestialBody(3.0, position4, velocity4));
-    bodies4.push_back(CelestialBody(2.0, secondPosition4, velocity4));
-    Gravity4D gravity4(1.0);
+    std::vector<CelestialBody> bodies2;
+    bodies2.push_back(CelestialBody(3.0, position2, velocity2));
+    bodies2.push_back(CelestialBody(2.0, secondPosition2, velocity2));
+    Gravity2D gravity2(1.0);
 
-    std::vector<VectorND> accelerations4 = gravity4.calculateAccelerations(bodies4);
-    require(std::abs(accelerations4[0][3] - 0.25) < 1e-12,
-            "4D acceleration of the first body is incorrect");
-    require(std::abs(accelerations4[1][3] + 0.375) < 1e-12,
-            "4D acceleration of the second body is incorrect");
-    require(std::abs(gravity4.potentialEnergy(bodies4) + 0.75) < 1e-12,
-            "4D potential energy is incorrect");
+    std::vector<VectorND> accelerations2 = gravity2.calculateAccelerations(bodies2);
+    require(std::abs(accelerations2[0][1] - 1.0) < 1e-12,
+            "2D acceleration of the first body is incorrect");
+    require(std::abs(accelerations2[1][1] + 1.5) < 1e-12,
+            "2D acceleration of the second body is incorrect");
+    require(std::abs(gravity2.potentialEnergy(bodies2) - 6.0 * std::log(2.0)) < 1e-12,
+            "2D potential energy is incorrect");
 
     bool dimensionRejected = false;
     try {
-        gravity4.calculateAccelerations(bodies3);
+        gravity2.calculateAccelerations(bodies3);
     } catch (const std::invalid_argument&) {
         dimensionRejected = true;
     }
@@ -73,13 +73,19 @@ int main() {
     std::vector<CelestialBody> samePosition;
     samePosition.push_back(CelestialBody(1.0, position3, velocity3));
     samePosition.push_back(CelestialBody(1.0, position3, velocity3));
-    bool coincidentRejected = false;
-    try {
-        gravity3.calculateAccelerations(samePosition);
-    } catch (const std::domain_error&) {
-        coincidentRejected = true;
-    }
-    require(coincidentRejected, "coincident bodies must be rejected");
+    std::vector<VectorND> contactAcceleration = gravity3.calculateAccelerations(samePosition);
+    require(contactAcceleration[0].norm() == 0.0 &&
+            std::isfinite(gravity3.potentialEnergy(samePosition)),
+            "gravity must remain finite at contact");
+
+    VectorND inside = VectorND::zero3();
+    inside[0] = 0.5;
+    std::vector<CelestialBody> closeBodies;
+    closeBodies.push_back(CelestialBody(1.0, position3, velocity3));
+    closeBodies.push_back(CelestialBody(1.0, inside, velocity3));
+    require(std::abs(gravity3.calculateAccelerations(closeBodies)[0][0] - 0.5) < 1e-12 &&
+            std::abs(gravity3.potentialEnergy(closeBodies) + 1.375) < 1e-12,
+            "softened force and potential are inconsistent");
 
     std::cout << "GravityModel tests passed\n";
     return 0;

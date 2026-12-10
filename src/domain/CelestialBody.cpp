@@ -3,6 +3,22 @@
 #include <cmath>
 #include <stdexcept>
 
+// Создаёт тело и сразу проверяет все физические и геометрические данные.
+CelestialBody::CelestialBody(double mass,
+                             const VectorND& position,
+                             const VectorND& velocity)
+    : mass_(mass),
+      position_(position),
+      velocity_(velocity) {
+    requireValidMass(mass);
+    requireFinite(position);
+    requireFinite(velocity);
+
+    if (position.dimension() != velocity.dimension()) {
+        throw std::invalid_argument("Position and velocity dimensions do not match");
+    }
+}
+
 CelestialBody::~CelestialBody() {
 }
 
@@ -23,31 +39,16 @@ const std::string& CelestialBody::name() const {
 }
 
 void CelestialBody::setName(const std::string& name) {
-    if (name.size() > 40 || name.find_first_of("\r\n\t\x1b") != std::string::npos) {
+    if (name.size() > 40) {
         throw std::invalid_argument("Body name must be short and contain no terminal controls");
     }
-    for (unsigned char character : name) {
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        unsigned char character = static_cast<unsigned char>(name[i]);
         if (character < 32 || character == 127) {
             throw std::invalid_argument("Body name contains a control character");
         }
     }
     name_ = name;
-}
-
-// Создаёт тело и сразу проверяет все физические и геометрические данные.
-CelestialBody::CelestialBody(double mass,
-                             const VectorND& position,
-                             const VectorND& velocity)
-    : mass_(mass),
-      position_(position),
-      velocity_(velocity) {
-    requireValidMass(mass);
-    requireFinite(position);
-    requireFinite(velocity);
-
-    if (position.dimension() != velocity.dimension()) {
-        throw std::invalid_argument("Position and velocity dimensions do not match");
-    }
 }
 
 // Геттеры читают состояние тела без передачи возможности изменить массу или векторы.

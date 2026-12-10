@@ -49,13 +49,15 @@ int main() {
 
     bool mismatchedDimensionThrew = false;
     try {
-        (void)(a + VectorND::zero4());
+        (void)(a + VectorND::zero2());
     } catch (const std::invalid_argument&) {
         mismatchedDimensionThrew = true;
     }
     require(mismatchedDimensionThrew, "mismatched dimensions must be rejected");
 
-    requireThrowsInvalidDimension(2);
+    VectorND flat = VectorND::zero2();
+    require(flat.dimension() == 2, "2D vector must contain two components");
+    requireThrowsInvalidDimension(4);
     requireThrowsInvalidDimension(5);
 
     bool outOfRangeThrew = false;

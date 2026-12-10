@@ -1,14 +1,14 @@
 #include "Asteroid.h"
 
 Asteroid::Asteroid(double mass, const VectorND& position, const VectorND& velocity)
-    : CelestialBody(mass, position, velocity) {
+    : SmallBody(mass, position, velocity) {
 }
 
 Appearance Asteroid::appearance() const {
-    Appearance result = CelestialBody::appearance();
+    Appearance result = SmallBody::appearance();
     result.symbol = 'a';
     result.surface = SurfaceStyle::Irregular;
-    result.radius = 0.2;
+    result.radius = 0.1;
     result.color = {150, 120, 95};
     return result;
 }

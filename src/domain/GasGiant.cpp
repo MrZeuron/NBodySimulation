@@ -1,7 +1,7 @@
 #include "GasGiant.h"
 
 GasGiant::GasGiant(double mass, const VectorND& position, const VectorND& velocity)
-    : Planet(mass, position, velocity, 1.4, BodyColor{210, 170, 110}) {
+    : Planet(mass, position, velocity, 0.55, BodyColor{210, 170, 110}) {
 }
 
 Appearance GasGiant::appearance() const {
