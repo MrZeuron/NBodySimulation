@@ -13,74 +13,74 @@ namespace DisplayUnits {
     constexpr double metersPerSecondPerSpeedUnit = 1.0e9 / 3600.0;
 
     inline double speedValue(double sceneSpeed, bool kilometersPerHour) {
-        double value = sceneSpeed * metersPerSecondPerSpeedUnit;
-        return kilometersPerHour ? value * 3.6 : value;
+        double val = sceneSpeed * metersPerSecondPerSpeedUnit;
+        return kilometersPerHour ? val * 3.6 : val;
     }
 }
 
-inline std::string readableNumber(double value) {
-    if (!std::isfinite(value)) return "нет данных";
-    if (value == 0.0) return "0";
+inline std::string readableNumber(double val) {
+    if (!std::isfinite(val)) return "нет данных";
+    if (val == 0.0) return "0";
 
     const char* suffixes[] = {
         "", "тыс.", "млн", "млрд", "трлн", "квадрлн", "квинтлн",
         "секстлн", "септлн", "октлн", "нонилн", "децлн"
     };
-    int suffix = 0;
-    double scaled = std::abs(value);
-    while (scaled >= 1000.0 && suffix < 11) {
-        scaled /= 1000.0;
-        ++suffix;
+    int suf = 0;
+    double scd = std::abs(val);
+    while (scd >= 1000.0 && suf < 11) {
+        scd /= 1000.0;
+        ++suf;
     }
-    int decimals = 2;
-    if (scaled < 1.0) {
-        decimals = 0;
-        double significant = scaled;
-        while (significant < 1.0 && decimals < 10) {
-            significant *= 10.0;
-            ++decimals;
+    int dec = 2;
+    if (scd < 1.0) {
+        dec = 0;
+        double sig = scd;
+        while (sig < 1.0 && dec < 10) {
+            sig *= 10.0;
+            ++dec;
         }
-        decimals += 2;
-        if (decimals > 12) decimals = 12;
-        if (scaled < 0.000000000001) return "< 0,000000000001";
+        dec += 2;
+        if (dec > 12) dec = 12;
+        if (scd < 0.000000000001) return "< 0,000000000001";
     }
-    if (scaled >= 999.995 && suffix < 11) {
-        scaled /= 1000.0;
-        ++suffix;
+    if (scd >= 999.995 && suf < 11) {
+        scd /= 1000.0;
+        ++suf;
     }
     std::ostringstream stream;
-    if (value < 0.0) stream << '-';
-    stream << std::fixed << std::setprecision(decimals) << scaled;
-    std::string result = stream.str();
-    while (result.find('.') != std::string::npos && result.back() == '0') result.pop_back();
-    if (!result.empty() && result.back() == '.') result.pop_back();
-    for (char& character : result) {
-        if (character == '.') character = ',';
+    if (val < 0.0) stream << '-';
+    stream << std::fixed << std::setprecision(dec) << scd;
+    std::string res = stream.str();
+    while (res.find('.') != std::string::npos && res.back() == '0') res.pop_back();
+    if (!res.empty() && res.back() == '.') res.pop_back();
+    for (char& ch : res) {
+        if (ch == '.') ch = ',';
     }
-    if (suffix > 0) result += std::string(" ") + suffixes[suffix];
-    return result;
+    if (suf > 0) res += std::string(" ") + suffixes[suf];
+    return res;
 }
 
-inline double parseReadableNumber(std::string input) {
-    for (char& character : input) {
-        if (character == ',') character = '.';
+inline double parseReadableNumber(std::string inp) {
+    for (char& ch : inp) {
+        if (ch == ',') ch = '.';
     }
-    std::size_t used = 0;
-    double value = std::stod(input, &used);
-    std::string suffix = input.substr(used);
-    std::size_t start = suffix.find_first_not_of(' ');
-    if (start == std::string::npos) suffix.clear();
-    else suffix = suffix.substr(start, suffix.find_last_not_of(' ') - start + 1);
+    std::size_t u = 0;
+    double val = std::stod(inp, &u);
+    std::string suf = inp.substr(u);
+    std::size_t st = suf.find_first_not_of(' ');
+    if (st == std::string::npos) suf.clear();
+    else suf = suf.substr(st, suf.find_last_not_of(' ') - st + 1);
     const char* names[] = {
         "", "тыс.", "млн", "млрд", "трлн", "квадрлн", "квинтлн",
         "секстлн", "септлн", "октлн", "нонилн", "децлн"
     };
-    int multiplier = -1;
+    int mul = -1;
     for (int i = 0; i < 12; ++i) {
-        if (suffix == names[i]) multiplier = i;
+        if (suf == names[i]) mul = i;
     }
-    if (multiplier < 0) throw std::invalid_argument("Неизвестное сокращение числа");
-    for (int i = 0; i < multiplier; ++i) value *= 1000.0;
-    if (!std::isfinite(value)) throw std::out_of_range("Число слишком велико");
-    return value;
+    if (mul < 0) throw std::invalid_argument("Неизвестное сокращение числа");
+    for (int i = 0; i < mul; ++i) val *= 1000.0;
+    if (!std::isfinite(val)) throw std::out_of_range("Число слишком велико");
+    return val;
 }

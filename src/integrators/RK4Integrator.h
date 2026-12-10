@@ -5,7 +5,7 @@
 class RK4Integrator : public Integrator {
 public:
     std::vector<CelestialBody> step(
-        const std::vector<CelestialBody>& bodies,
+        const std::vector<CelestialBody>& bs,
         const GravityModel& gravity,
-        double timeStep) const override;
+        double dt) const override;
 };

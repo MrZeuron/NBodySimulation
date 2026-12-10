@@ -6,199 +6,188 @@
 #include <cmath>
 #include <stdexcept>
 
-AppController::AppController(std::size_t dimension)
-    : gravity2_(0.2),
-      gravity3_(0.2), selectedIntegrator_(&verlet_),
-      methodName_("Верле"), selectedKind_(-1), selectedBody_(-1),
-      placementDistance_(18.0), placementPlane_(true), placing_(false),
-      observerMode_(false), skipObserverMouseDelta_(false),
-      pendingPosition_(dimension),
-      dragStartX_(0), dragStartY_(0),
-      editingMass_(false), paused_(false),
-      sampledPosition_(dimension), sampledVelocity_(dimension),
-      running_(true), exitRequested_(false) {
-    if (dimension != 2 && dimension != 3) {
-        throw std::invalid_argument("Выберите симуляцию 2D или 3D");
-    }
+AppController::AppController()
+    : g2(0.2),
+      si(&ver),
+      mn("Верле"), k1(-1), bi(-1),
+      isPlace(false), isObs(false),
+      p0(2),
+      x0(0), y0(0),
+      isMi(false), isPause(false),
+      p7(2), v7(2),
+      isRun(true), isExit(false) {
     std::vector<const CelestialBody*> empty;
-    const GravityModel* gravity = &gravity3_;
-    if (dimension == 2) gravity = &gravity2_;
-    simulation_ = std::make_unique<Simulation>(empty, *gravity, verlet_, 0.02);
+    sim = std::make_unique<Simulation>(empty, g2, ver, 0.02);
 }
 
 const Simulation& AppController::simulation() const {
-    return *simulation_;
+    return *sim;
 }
 
 bool AppController::exitRequested() const {
-    return exitRequested_;
+    return isExit;
 }
 
-void AppController::placeBody(int kind, const VectorND& position) {
-    placeBody(kind, position, VectorND(position.dimension()));
+void AppController::placeBody(int k, const VectorND& p) {
+    placeBody(k, p, VectorND(p.dimension()));
 }
 
-void AppController::placeBody(int kind, const VectorND& position,
-                              const VectorND& velocity) {
-    if (kind < 0 || kind >= bodyTypeCount()) {
+void AppController::placeBody(int k, const VectorND& p,
+                              const VectorND& v) {
+    if (k < 0 || k >= bodyTypeCount()) {
         throw std::invalid_argument("Сначала выберите тело слева");
     }
-    std::unique_ptr<CelestialBody> body = createBody(kind, position);
-    body->setVelocity(velocity);
-    std::size_t previousCount = simulation_->bodyCount();
-    simulation_->addBody(*body);
-    if (simulation_->bodyCount() > previousCount) {
-        launchVelocities_.push_back(velocity);
+    std::unique_ptr<CelestialBody> b = createBody(k, p);
+    b->setVelocity(v);
+    std::size_t previousCount = sim->bodyCount();
+    sim->addBody(*b);
+    if (sim->bodyCount() > previousCount) {
+        vLaunch.push_back(v);
     } else {
-        launchVelocities_.assign(simulation_->bodyCount(), VectorND(simulation_->dimension()));
-        renderer_.clearTrails();
+        vLaunch.assign(sim->bodyCount(), VectorND(sim->dimension()));
+        ren.clearTrails();
     }
-    renderer_.record(*simulation_);
+    ren.record(*sim);
 }
 
 void AppController::handleKey(char key) {
     switch (key) {
     case ' ':
-        paused_ = !paused_;
+        isPause = !isPause;
         break;
     case 'r':
     case 'R':
-        simulation_->reset();
-        stepBudget_ = 0.0;
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
-        renderer_.clearTrails();
-        renderer_.record(*simulation_);
-        launchVelocities_.clear();
-        message_.clear();
+        sim->reset();
+        sb = 0.0;
+        bi7 = -1;
+        ir.valid = false;
+        ren.clearTrails();
+        ren.record(*sim);
+        vLaunch.clear();
+        msg.clear();
         break;
     case '1':
-        selectedIntegrator_ = &euler_;
-        methodName_ = "Эйлер";
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
+        si = &eul;
+        mn = "Эйлер";
+        bi7 = -1;
+        ir.valid = false;
         break;
     case '2':
-        selectedIntegrator_ = &rk4_;
-        methodName_ = "Рунге-Кутта";
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
+        si = &rk;
+        mn = "Рунге-Кутта";
+        bi7 = -1;
+        ir.valid = false;
         break;
     case '3':
-        selectedIntegrator_ = &verlet_;
-        methodName_ = "Верле";
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
+        si = &ver;
+        mn = "Верле";
+        bi7 = -1;
+        ir.valid = false;
         break;
     case '+':
     case '=':
-        if (renderer_.scale() * 1.1 <= 5.0) {
-            renderer_.setScale(renderer_.scale() * 1.1);
+        if (ren.scale() * 1.1 <= 5.0) {
+            ren.setScale(ren.scale() * 1.1);
         }
         break;
     case '-':
-        if (renderer_.scale() / 1.1 >= 0.1) {
-            renderer_.setScale(renderer_.scale() / 1.1);
+        if (ren.scale() / 1.1 >= 0.1) {
+            ren.setScale(ren.scale() / 1.1);
         }
         break;
     case 'q':
     case 'Q':
-        exitRequested_ = true;
-        running_ = false;
+        isExit = true;
+        isRun = false;
         break;
     case 27:
-        running_ = false;
+        isRun = false;
         break;
     default:
         break;
     }
-    simulation_->setIntegrator(*selectedIntegrator_);
+    sim->setIntegrator(*si);
 }
 
 void AppController::applyMass() {
-    if (selectedBody_ < 0 || static_cast<std::size_t>(selectedBody_) >= simulation_->bodyCount()) return;
+    if (bi < 0 || static_cast<std::size_t>(bi) >= sim->bodyCount()) return;
     try {
-        double tonnes = parseReadableNumber(massInput_);
-        double mass = tonnes / DisplayUnits::tonnesPerMassUnit;
-        if (!std::isfinite(mass) || mass <= 0.0) {
+        double tonnes = parseReadableNumber(mi);
+        double m = tonnes / DisplayUnits::tonnesPerMassUnit;
+        if (!std::isfinite(m) || m <= 0.0) {
             throw std::invalid_argument("Invalid mass");
         }
-        simulation_->setBodyMass(static_cast<std::size_t>(selectedBody_), mass);
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
-        renderer_.clearTrails();
-        renderer_.record(*simulation_);
-        massInput_.clear();
-        editingMass_ = false;
-        message_ = "Масса изменена";
+        sim->setBodyMass(static_cast<std::size_t>(bi), m);
+        bi7 = -1;
+        ir.valid = false;
+        ren.clearTrails();
+        ren.record(*sim);
+        mi.clear();
+        isMi = false;
+        msg = "Масса изменена";
     } catch (const std::exception&) {
-        message_ = "Введите положительное число";
+        msg = "Введите положительное число";
     }
 }
 
 void AppController::handleMassInput() {
-    int character = GetCharPressed();
-    while (character != 0) {
-        if ((character >= '0' && character <= '9') || character == '.' ||
-             character == ',' || character == ' ' || character == '+' ||
-             (character >= 0x0400 && character <= 0x04FF)) {
+    int ch = GetCharPressed();
+    while (ch != 0) {
+        if ((ch >= '0' && ch <= '9') || ch == '.' ||
+             ch == ',' || ch == ' ' || ch == '+' ||
+             (ch >= 0x0400 && ch <= 0x04FF)) {
             int bytes = 0;
-            const char* letter = CodepointToUTF8(character, &bytes);
-            if (massInput_.size() + bytes <= 64) massInput_.append(letter, bytes);
+            const char* letter = CodepointToUTF8(ch, &bytes);
+            if (mi.size() + bytes <= 64) mi.append(letter, bytes);
         }
-        character = GetCharPressed();
+        ch = GetCharPressed();
     }
-    if (IsKeyPressed(KEY_BACKSPACE) && !massInput_.empty()) {
-        while (!massInput_.empty() &&
-               (static_cast<unsigned char>(massInput_.back()) & 0xC0) == 0x80) {
-            massInput_.pop_back();
+    if (IsKeyPressed(KEY_BACKSPACE) && !mi.empty()) {
+        while (!mi.empty() &&
+               (static_cast<unsigned char>(mi.back()) & 0xC0) == 0x80) {
+            mi.pop_back();
         }
-        if (!massInput_.empty()) massInput_.pop_back();
+        if (!mi.empty()) mi.pop_back();
     }
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) applyMass();
-    if (IsKeyPressed(KEY_ESCAPE)) editingMass_ = false;
+    if (IsKeyPressed(KEY_ESCAPE)) isMi = false;
     while (GetKeyPressed() != 0) {}
 }
 
 void AppController::toggleObserverMode() {
-    observerMode_ = !observerMode_;
-    skipObserverMouseDelta_ = observerMode_;
-    placing_ = false;
-    editingMass_ = false;
-    message_.clear();
-    if (simulation_->dimension() == 3) {
-        if (observerMode_) DisableCursor();
-        else EnableCursor();
-    }
+    isObs = !isObs;
+    isPlace = false;
+    isMi = false;
+    msg.clear();
 }
 
 void AppController::refreshIntegrationReadout() {
-    if (selectedBody_ < 0 || static_cast<std::size_t>(selectedBody_) >= simulation_->bodyCount()) {
-        sampledBody_ = -1;
-        integrationReadout_.valid = false;
+    if (bi < 0 || static_cast<std::size_t>(bi) >= sim->bodyCount()) {
+        bi7 = -1;
+        ir.valid = false;
         return;
     }
-    const CelestialBody& body = simulation_->body(static_cast<std::size_t>(selectedBody_));
-    if (sampledBody_ != selectedBody_ || simulation_->time() < sampledTime_) {
-        sampledBody_ = selectedBody_;
-        sampledTime_ = simulation_->time();
-        sampledWallTime_ = GetTime();
-        sampledPosition_ = body.position();
-        sampledVelocity_ = body.velocity();
-        integrationReadout_.valid = false;
+    const CelestialBody& b = sim->body(static_cast<std::size_t>(bi));
+    if (bi7 != bi || sim->time() < t7) {
+        bi7 = bi;
+        t7 = sim->time();
+        wt7 = GetTime();
+        p7 = b.position();
+        v7 = b.velocity();
+        ir.valid = false;
         return;
     }
-    double interval = simulation_->time() - sampledTime_;
-    if (GetTime() - sampledWallTime_ < 0.5 || interval <= 0.0) return;
-    integrationReadout_.interval = interval;
-    integrationReadout_.displacement = (body.position() - sampledPosition_).norm();
-    integrationReadout_.speedChange = body.velocity().norm() - sampledVelocity_.norm();
-    integrationReadout_.acceleration = (body.velocity() - sampledVelocity_).norm() / interval;
-    integrationReadout_.valid = true;
-    sampledTime_ = simulation_->time();
-    sampledWallTime_ = GetTime();
-    sampledPosition_ = body.position();
-    sampledVelocity_ = body.velocity();
+    double interval = sim->time() - t7;
+    if (GetTime() - wt7 < 0.5 || interval <= 0.0) return;
+    ir.interval = interval;
+    ir.displacement = (b.position() - p7).norm();
+    ir.speedChange = b.velocity().norm() - v7.norm();
+    ir.a = (b.velocity() - v7).norm() / interval;
+    ir.valid = true;
+    t7 = sim->time();
+    wt7 = GetTime();
+    p7 = b.position();
+    v7 = b.velocity();
 }
 
 void AppController::handleMouse() {
@@ -207,198 +196,172 @@ void AppController::handleMouse() {
         return;
     }
     Vector2 mouse = GetMousePosition();
-    if (observerMode_) {
-        if (simulation_->dimension() == 3) {
-            Vector2 movement = GetMouseDelta();
-            if (skipObserverMouseDelta_) skipObserverMouseDelta_ = false;
-            else renderer_.rotateCamera(-movement.x * 0.008, movement.y * 0.008);
-        }
+    if (isObs) {
         float wheel = GetMouseWheelMove();
         if (wheel != 0.0f) {
-            double next = renderer_.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
-            if (next >= 0.1 && next <= 5.0) renderer_.setScale(next);
+            double next = ren.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
+            if (next >= 0.1 && next <= 5.0) ren.setScale(next);
         }
         return;
     }
-    if (draggingTimeScale_) {
+    if (dragTs) {
         if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
             double fraction = 0.0;
             int sliderY = GetScreenHeight() - 150 + 61;
             int sliderX = std::clamp(static_cast<int>(mouse.x), 222,
                                      GetScreenWidth() - 370 - 32);
-            if (renderer_.timeScaleAt(sliderX, sliderY, fraction)) {
-                timeScale_ = std::round((0.1 + 3.9 * fraction) * 10.0) / 10.0;
+            if (ren.timeScaleAt(sliderX, sliderY, fraction)) {
+                ts = std::round((0.1 + 3.9 * fraction) * 10.0) / 10.0;
             }
         } else {
-            draggingTimeScale_ = false;
+            dragTs = false;
         }
         return;
     }
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         double fraction = 0.0;
-        if (renderer_.timeScaleAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y), fraction)) {
-            timeScale_ = std::round((0.1 + 3.9 * fraction) * 10.0) / 10.0;
-            draggingTimeScale_ = true;
+        if (ren.timeScaleAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y), fraction)) {
+            ts = std::round((0.1 + 3.9 * fraction) * 10.0) / 10.0;
+            dragTs = true;
             return;
         }
-        int method = renderer_.integratorAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y),
-                                           simulation_->dimension());
+        int method = ren.integratorAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y));
         if (method >= 0) {
             handleKey(static_cast<char>('1' + method));
             return;
         }
-        if (simulation_->dimension() == 3 &&
-            renderer_.placementPlaneButtonAt(static_cast<int>(mouse.x),
-                                             static_cast<int>(mouse.y))) {
-            placementPlane_ = !placementPlane_;
-            placing_ = false;
+        if (ren.exitButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            isExit = true;
+            isRun = false;
             return;
         }
-        if (renderer_.exitButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            exitRequested_ = true;
-            running_ = false;
+        if (ren.menuButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            isRun = false;
             return;
         }
-        if (renderer_.menuButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            running_ = false;
-            return;
-        }
-        if (renderer_.pauseButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+        if (ren.pauseButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
             handleKey(' ');
             return;
         }
-        if (renderer_.resetButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+        if (ren.resetButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
             handleKey('r');
-            selectedBody_ = -1;
-            editingMass_ = false;
+            bi = -1;
+            isMi = false;
             return;
         }
-        if (renderer_.massFieldAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            if (selectedBody_ >= 0) editingMass_ = true;
+        if (ren.massFieldAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            if (bi >= 0) isMi = true;
             return;
         }
-        if (renderer_.applyMassAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+        if (ren.applyMassAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
             applyMass();
             return;
         }
-        if (renderer_.deleteBodyAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            if (selectedBody_ >= 0) {
+        if (ren.deleteBodyAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            if (bi >= 0) {
                 try {
-                    simulation_->removeBody(static_cast<std::size_t>(selectedBody_));
-                    if (static_cast<std::size_t>(selectedBody_) < launchVelocities_.size()) {
-                        launchVelocities_.erase(launchVelocities_.begin() + selectedBody_);
+                    sim->removeBody(static_cast<std::size_t>(bi));
+                    if (static_cast<std::size_t>(bi) < vLaunch.size()) {
+                        vLaunch.erase(vLaunch.begin() + bi);
                     }
-                    renderer_.clearTrails();
-                    renderer_.record(*simulation_);
-                    selectedBody_ = -1;
-                    sampledBody_ = -1;
-                    integrationReadout_.valid = false;
-                    editingMass_ = false;
-                    massInput_.clear();
-                    message_ = "Тело удалено";
+                    ren.clearTrails();
+                    ren.record(*sim);
+                    bi = -1;
+                    bi7 = -1;
+                    ir.valid = false;
+                    isMi = false;
+                    mi.clear();
+                    msg = "Тело удалено";
                 } catch (const std::exception&) {
-                    message_ = "Не удалось удалить тело";
+                    msg = "Не удалось удалить тело";
                 }
             }
             return;
         }
-        int group = renderer_.groupAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y));
-        if (group >= 0) {
-            if (selectedKind_ >= 0 && bodyOption(selectedKind_).group == group) {
-                selectedKind_ = -1;
+        int g = ren.groupAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y));
+        if (g >= 0) {
+            if (k1 >= 0 && bodyOption(k1).g == g) {
+                k1 = -1;
             }
-            renderer_.toggleGroup(group);
-            message_.clear();
+            ren.toggleGroup(g);
+            msg.clear();
             return;
         }
-        int kind = renderer_.bodyItemAt(static_cast<int>(mouse.x),
-                                       static_cast<int>(mouse.y));
-        if (kind >= 0) {
-            selectedKind_ = kind;
-            message_.clear();
+        int kNew = ren.bodyItemAt(static_cast<int>(mouse.x),
+                                  static_cast<int>(mouse.y));
+        if (kNew >= 0) {
+            k1 = kNew;
+            msg.clear();
             return;
         }
-        int body = renderer_.bodyAt(static_cast<int>(mouse.x),
-                                     static_cast<int>(mouse.y), *simulation_);
-        if (body >= 0) {
-            selectedBody_ = body;
-            sampledBody_ = -1;
-            integrationReadout_.valid = false;
-            massInput_.clear();
-            editingMass_ = false;
-            message_.clear();
+        int b = ren.bodyAt(static_cast<int>(mouse.x),
+                                     static_cast<int>(mouse.y), *sim);
+        if (b >= 0) {
+            bi = b;
+            bi7 = -1;
+            ir.valid = false;
+            mi.clear();
+            isMi = false;
+            msg.clear();
             return;
         }
-        if (renderer_.screenToWorld(static_cast<int>(mouse.x), static_cast<int>(mouse.y),
-                                    simulation_->dimension(), placementDistance_,
-                                    placementPlane_,
-                                    pendingPosition_)) {
-            if (selectedKind_ < 0) {
-                message_ = "Сначала выберите тело слева";
+        if (ren.screenToWorld(static_cast<int>(mouse.x), static_cast<int>(mouse.y),
+                                    p0)) {
+            if (k1 < 0) {
+                msg = "Сначала выберите тело слева";
             } else {
-                placing_ = true;
-                dragStartX_ = static_cast<int>(mouse.x);
-                dragStartY_ = static_cast<int>(mouse.y);
-                message_.clear();
+                isPlace = true;
+                x0 = static_cast<int>(mouse.x);
+                y0 = static_cast<int>(mouse.y);
+                msg.clear();
             }
         }
     }
-    if (placing_ && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-        placing_ = false;
+    if (isPlace && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+        isPlace = false;
         try {
-            VectorND velocity = renderer_.velocityFromDrag(
-                dragStartX_, dragStartY_, static_cast<int>(mouse.x),
-                static_cast<int>(mouse.y), simulation_->dimension(),
-                placementDistance_, placementPlane_);
-            std::size_t previousCount = simulation_->bodyCount();
-            placeBody(selectedKind_, pendingPosition_, velocity);
-            if (simulation_->bodyCount() <= previousCount) {
-                message_ = "Тела объединились";
-                selectedBody_ = -1;
-                sampledBody_ = -1;
-                integrationReadout_.valid = false;
+            VectorND v = ren.velocityFromDrag(
+                x0, y0, static_cast<int>(mouse.x),
+                static_cast<int>(mouse.y));
+            std::size_t previousCount = sim->bodyCount();
+            placeBody(k1, p0, v);
+            if (sim->bodyCount() <= previousCount) {
+                msg = "Тела объединились";
+                bi = -1;
+                bi7 = -1;
+                ir.valid = false;
             } else {
-                selectedBody_ = static_cast<int>(simulation_->bodyCount() - 1);
-                sampledBody_ = -1;
-                integrationReadout_.valid = false;
-                massInput_.clear();
-                message_.clear();
+                bi = static_cast<int>(sim->bodyCount() - 1);
+                bi7 = -1;
+                ir.valid = false;
+                mi.clear();
+                msg.clear();
             }
         } catch (const std::exception&) {
-            message_ = "Не удалось разместить тело";
+            msg = "Не удалось разместить тело";
         }
-    }
-    if (simulation_->dimension() == 3 && IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
-        Vector2 movement = GetMouseDelta();
-        renderer_.rotateCamera(-movement.x * 0.008, movement.y * 0.008);
     }
     float wheel = GetMouseWheelMove();
     if (wheel != 0.0f) {
         if (mouse.x < 190 && mouse.y >= 64 && mouse.y < GetScreenHeight() - 150) {
-            renderer_.scrollGroups(wheel);
+            ren.scrollGroups(wheel);
         } else {
-            double next = renderer_.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
-            if (next >= 0.1 && next <= 5.0) renderer_.setScale(next);
+            double next = ren.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
+            if (next >= 0.1 && next <= 5.0) ren.setScale(next);
         }
     }
 }
 
 void AppController::handleMovement() {
-    double forward = 0.0;
-    double right = 0.0;
-    double vertical = 0.0;
-    if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) forward += 1.0;
-    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) forward -= 1.0;
-    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) right += 1.0;
-    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) right -= 1.0;
-    if (simulation_->dimension() == 3) {
-        if (IsKeyDown(KEY_SPACE)) vertical += 1.0;
-        if (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) vertical -= 1.0;
-    }
-    double multiplier = 1.0;
-    if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) multiplier = 3.0;
-    renderer_.moveCamera(forward, right, vertical, GetFrameTime(),
-                         simulation_->dimension(), multiplier);
+    double fw = 0.0;
+    double rt = 0.0;
+    if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) fw += 1.0;
+    if (IsKeyDown(KEY_S) || IsKeyDown(KEY_DOWN)) fw -= 1.0;
+    if (IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT)) rt += 1.0;
+    if (IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT)) rt -= 1.0;
+    double mul = 1.0;
+    if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) mul = 3.0;
+    ren.moveCamera(fw, rt, GetFrameTime(), mul);
 }
 
 void AppController::run(int frameLimit) {
@@ -417,14 +380,14 @@ void AppController::run(int frameLimit) {
     SetTargetFPS(30);
     int frame = 0;
     try {
-        while (running_ && !WindowShouldClose() &&
+        while (isRun && !WindowShouldClose() &&
                (frameLimit == 0 || frame < frameLimit)) {
             if (frameLimit == 0) {
-                if (editingMass_) handleMassInput();
+                if (isMi) handleMassInput();
                 else {
                     int key = GetKeyPressed();
                     while (key != 0) {
-                    if (observerMode_) {
+                    if (isObs) {
                         if (key == KEY_ESCAPE) toggleObserverMode();
                         if (key == KEY_Q) handleKey('q');
                         key = GetKeyPressed();
@@ -432,9 +395,7 @@ void AppController::run(int frameLimit) {
                     }
                     switch (key) {
                     case KEY_P: handleKey(' '); break;
-                    case KEY_SPACE:
-                        if (simulation_->dimension() == 2) handleKey(' ');
-                        break;
+                    case KEY_SPACE: handleKey(' '); break;
                     case KEY_R: handleKey('r'); break;
                     case KEY_ONE: handleKey('1'); break;
                     case KEY_TWO: handleKey('2'); break;
@@ -442,18 +403,7 @@ void AppController::run(int frameLimit) {
                     case KEY_EQUAL: case KEY_KP_ADD: handleKey('+'); break;
                     case KEY_MINUS: case KEY_KP_SUBTRACT: handleKey('-'); break;
                     case KEY_Q: handleKey('q'); break;
-                    case KEY_G:
-                        if (simulation_->dimension() == 3) placementPlane_ = !placementPlane_;
-                        break;
                     case KEY_ESCAPE: handleKey(27); break;
-                    case KEY_PAGE_UP:
-                        if (simulation_->dimension() == 3 && !placementPlane_ && placementDistance_ < 80.0)
-                            placementDistance_ += 2.0;
-                        break;
-                    case KEY_PAGE_DOWN:
-                        if (simulation_->dimension() == 3 && !placementPlane_ && placementDistance_ > 4.0)
-                            placementDistance_ -= 2.0;
-                        break;
                     default: break;
                     }
                     key = GetKeyPressed();
@@ -462,46 +412,44 @@ void AppController::run(int frameLimit) {
                 handleMouse();
                 handleMovement();
             }
-            if (!running_) break;
+            if (!isRun) break;
             refreshIntegrationReadout();
-            renderer_.draw(*simulation_, methodName_, paused_, selectedKind_,
-                           placementDistance_, placementPlane_, observerMode_, message_.c_str(),
-                           placing_ ? &pendingPosition_ : nullptr, GetMousePosition(),
-                           selectedBody_, massInput_.c_str(), editingMass_,
-                           &launchVelocities_, timeScale_, &integrationReadout_);
-            if (!paused_ && simulation_->bodyCount() > 0) {
+            ren.draw(*sim, mn, isPause, k1,
+                           isObs, msg.c_str(),
+                           isPlace ? &p0 : nullptr, GetMousePosition(),
+                           bi, mi.c_str(), isMi,
+                           &vLaunch, ts, &ir);
+            if (!isPause && sim->bodyCount() > 0) {
                 try {
-                    stepBudget_ += 5.0 * timeScale_;
-                    int steps = static_cast<int>(stepBudget_ + 1e-9);
-                    stepBudget_ -= steps;
+                    sb += 5.0 * ts;
+                    int steps = static_cast<int>(sb + 1e-9);
+                    sb -= steps;
                     for (int step = 0; step < steps; ++step) {
-                        std::size_t previousCount = simulation_->bodyCount();
-                        simulation_->step();
-                        if (simulation_->bodyCount() < previousCount) {
-                            renderer_.clearTrails();
-                            launchVelocities_.assign(simulation_->bodyCount(),
-                                                     VectorND(simulation_->dimension()));
-                            selectedBody_ = -1;
-                            sampledBody_ = -1;
-                            integrationReadout_.valid = false;
-                            editingMass_ = false;
-                            message_ = "Тела объединились";
+                        std::size_t previousCount = sim->bodyCount();
+                        sim->step();
+                        if (sim->bodyCount() < previousCount) {
+                            ren.clearTrails();
+                            vLaunch.assign(sim->bodyCount(),
+                                                     VectorND(sim->dimension()));
+                            bi = -1;
+                            bi7 = -1;
+                            ir.valid = false;
+                            isMi = false;
+                            msg = "Тела объединились";
                         }
                     }
-                    renderer_.record(*simulation_);
+                    ren.record(*sim);
                     refreshIntegrationReadout();
                 } catch (const std::exception&) {
-                    paused_ = true;
-                    message_ = "Расчёт остановлен: проверьте параметры тел";
+                    isPause = true;
+                    msg = "Расчёт остановлен: проверьте параметры тел";
                 }
             }
             ++frame;
         }
     } catch (...) {
-        if (observerMode_ && simulation_->dimension() == 3) EnableCursor();
         if (ownsWindow) { Theme::unloadFont(); CloseWindow(); }
         throw;
     }
-    if (observerMode_ && simulation_->dimension() == 3) EnableCursor();
     if (ownsWindow) { Theme::unloadFont(); CloseWindow(); }
 }

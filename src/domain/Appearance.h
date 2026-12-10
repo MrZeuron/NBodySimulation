@@ -2,9 +2,9 @@
 
 // Описание внешнего вида без зависимости от графической библиотеки.
 struct BodyColor {
-    int red;
-    int green;
-    int blue;
+    int cr;
+    int cg;
+    int cb;
 };
 
 // Каждое название обозначает один способ оформления поверхности.
@@ -18,9 +18,9 @@ enum SurfaceStyle {
 };
 
 struct Appearance {
-    char symbol = 'o';
-    BodyColor color = {200, 200, 200};
-    double radius = 0.5;
-    double glow = 0.0;
+    char sym = 'o';
+    BodyColor col = {200, 200, 200};
+    double r = 0.5;
+    double gl = 0.0;
     SurfaceStyle surface = SurfaceStyle::Plain;
 };

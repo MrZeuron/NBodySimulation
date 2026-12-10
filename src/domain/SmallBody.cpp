@@ -1,16 +1,16 @@
 #include "SmallBody.h"
 
-SmallBody::SmallBody(double mass, const VectorND& position, const VectorND& velocity)
-    : CelestialBody(mass, position, velocity) {
+SmallBody::SmallBody(double m, const VectorND& p, const VectorND& v)
+    : CelestialBody(m, p, v) {
 }
 
 Appearance SmallBody::appearance() const {
-    Appearance result = CelestialBody::appearance();
-    result.symbol = 's';
-    result.radius = 0.1;
-    result.color = {145, 145, 155};
-    result.surface = SurfaceStyle::Irregular;
-    return result;
+    Appearance res = CelestialBody::appearance();
+    res.sym = 's';
+    res.r = 0.1;
+    res.col = {145, 145, 155};
+    res.surface = SurfaceStyle::Irregular;
+    return res;
 }
 
 const char* SmallBody::typeName() const {

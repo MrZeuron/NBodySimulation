@@ -1,16 +1,16 @@
 #include "BrownDwarf.h"
 
-BrownDwarf::BrownDwarf(double mass, const VectorND& position, const VectorND& velocity)
-    : CelestialBody(mass, position, velocity) {
+BrownDwarf::BrownDwarf(double m, const VectorND& p, const VectorND& v)
+    : CelestialBody(m, p, v) {
 }
 
 Appearance BrownDwarf::appearance() const {
-    Appearance result = CelestialBody::appearance();
-    result.symbol = 'b';
-    result.radius = 0.55;
-    result.color = {170, 95, 65};
-    result.glow = 0.5;
-    return result;
+    Appearance res = CelestialBody::appearance();
+    res.sym = 'b';
+    res.r = 0.55;
+    res.col = {170, 95, 65};
+    res.gl = 0.5;
+    return res;
 }
 
 const char* BrownDwarf::typeName() const {

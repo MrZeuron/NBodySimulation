@@ -8,13 +8,13 @@
 class CelestialBody {
 public:
     // Конструктор задаёт массу, положение и начальную скорость.
-    CelestialBody(double mass, const VectorND& position, const VectorND& velocity);
+    CelestialBody(double m, const VectorND& p, const VectorND& v);
     virtual ~CelestialBody();
     virtual std::unique_ptr<CelestialBody> clone() const;
     virtual Appearance appearance() const;
     virtual const char* typeName() const;
     const std::string& name() const;
-    void setName(const std::string& name);
+    void setName(const std::string& n);
 
     // Безопасно читают данные тела.
     double mass() const;
@@ -22,20 +22,20 @@ public:
     const VectorND& velocity() const;
 
     // Изменяют параметры с проверкой допустимости данных.
-    void setMass(double mass);
-    void setPosition(const VectorND& position);
-    void setVelocity(const VectorND& velocity);
+    void setMass(double m);
+    void setPosition(const VectorND& p);
+    void setVelocity(const VectorND& v);
     // Атомарно задаёт пару векторов положения и скорости.
-    void setState(const VectorND& position, const VectorND& velocity);
+    void setState(const VectorND& p, const VectorND& v);
 
 private:
-    std::string name_;
+    std::string n1;
     // Данные, которые принадлежат одному конкретному телу.
-    double mass_;
-    VectorND position_;
-    VectorND velocity_;
+    double m1;
+    VectorND p1;
+    VectorND v1;
 
     // Внутренние правила поддерживают корректное состояние объекта.
-    void requireValidMass(double mass) const;
+    void requireValidMass(double m) const;
     void requireFinite(const VectorND& vector) const;
 };

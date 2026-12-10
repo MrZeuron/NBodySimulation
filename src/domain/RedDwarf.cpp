@@ -1,13 +1,13 @@
 #include "RedDwarf.h"
 
-RedDwarf::RedDwarf(double mass, const VectorND& position, const VectorND& velocity)
-    : Star(mass, position, velocity, 0.5, 0.3, 3200.0) {
+RedDwarf::RedDwarf(double m, const VectorND& p, const VectorND& v)
+    : Star(m, p, v, 0.5, 0.3, 3200.0) {
 }
 
 Appearance RedDwarf::appearance() const {
-    Appearance result = Star::appearance();
-    result.symbol = 'd';
-    return result;
+    Appearance res = Star::appearance();
+    res.sym = 'd';
+    return res;
 }
 
 const char* RedDwarf::typeName() const {

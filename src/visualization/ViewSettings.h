@@ -11,8 +11,4 @@ namespace ViewSettings {
         return enabled;
     }
 
-    inline bool& grid3D() {
-        static bool enabled = true;
-        return enabled;
-    }
 }

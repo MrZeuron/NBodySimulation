@@ -3,18 +3,18 @@
 #include "CelestialBody.h"
 
 struct BodyOption {
-    const char* name;
-    int group;
-    double mass;
-    BodyColor color;
+    const char* n;
+    int g;
+    double m;
+    BodyColor col;
 };
 
 int bodyGroupCount();
-const char* bodyGroupName(int group);
+const char* bodyGroupName(int g);
 int bodyTypeCount();
-const BodyOption& bodyOption(int kind);
-int bodyCountInGroup(int group);
-int bodyTypeInGroup(int group, int slot);
-std::unique_ptr<CelestialBody> createBody(int kind, const VectorND& position);
+const BodyOption& bodyOption(int k);
+int bodyCountInGroup(int g);
+int bodyTypeInGroup(int g, int sl);
+std::unique_ptr<CelestialBody> createBody(int k, const VectorND& p);
 std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,
                                            const CelestialBody& second);

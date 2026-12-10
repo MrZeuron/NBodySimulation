@@ -1,14 +1,14 @@
 #include "GasGiant.h"
 
-GasGiant::GasGiant(double mass, const VectorND& position, const VectorND& velocity)
-    : Planet(mass, position, velocity, 0.55, BodyColor{210, 170, 110}) {
+GasGiant::GasGiant(double m, const VectorND& p, const VectorND& v)
+    : Planet(m, p, v, 0.55, BodyColor{210, 170, 110}) {
 }
 
 Appearance GasGiant::appearance() const {
-    Appearance result = Planet::appearance();
-    result.symbol = 'G';
-    result.surface = SurfaceStyle::Banded;
-    return result;
+    Appearance res = Planet::appearance();
+    res.sym = 'G';
+    res.surface = SurfaceStyle::Banded;
+    return res;
 }
 
 const char* GasGiant::typeName() const {

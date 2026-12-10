@@ -1,13 +1,13 @@
 #include "YellowDwarf.h"
 
-YellowDwarf::YellowDwarf(double mass, const VectorND& position, const VectorND& velocity)
-    : Star(mass, position, velocity, 1.2, 1.0, 5800.0) {
+YellowDwarf::YellowDwarf(double m, const VectorND& p, const VectorND& v)
+    : Star(m, p, v, 1.2, 1.0, 5800.0) {
 }
 
 Appearance YellowDwarf::appearance() const {
-    Appearance result = Star::appearance();
-    result.symbol = 'Y';
-    return result;
+    Appearance res = Star::appearance();
+    res.sym = 'Y';
+    return res;
 }
 
 const char* YellowDwarf::typeName() const {

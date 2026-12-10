@@ -3,7 +3,7 @@
 
 class RedDwarf : public Star {
 public:
-    RedDwarf(double mass, const VectorND& position, const VectorND& velocity);
+    RedDwarf(double m, const VectorND& p, const VectorND& v);
     Appearance appearance() const override;
     const char* typeName() const override;
     std::unique_ptr<CelestialBody> clone() const override;

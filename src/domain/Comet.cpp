@@ -1,16 +1,16 @@
 #include "Comet.h"
 
-Comet::Comet(double mass, const VectorND& position, const VectorND& velocity)
-    : SmallBody(mass, position, velocity) {
+Comet::Comet(double m, const VectorND& p, const VectorND& v)
+    : SmallBody(m, p, v) {
 }
 
 Appearance Comet::appearance() const {
-    Appearance result = SmallBody::appearance();
-    result.symbol = 'c';
-    result.radius = 0.12;
-    result.color = {180, 225, 245};
-    result.glow = 0.5;
-    return result;
+    Appearance res = SmallBody::appearance();
+    res.sym = 'c';
+    res.r = 0.12;
+    res.col = {180, 225, 245};
+    res.gl = 0.5;
+    return res;
 }
 
 const char* Comet::typeName() const {

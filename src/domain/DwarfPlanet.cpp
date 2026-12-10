@@ -1,16 +1,16 @@
 #include "DwarfPlanet.h"
 
-DwarfPlanet::DwarfPlanet(double mass, const VectorND& position, const VectorND& velocity)
-    : CelestialBody(mass, position, velocity) {
+DwarfPlanet::DwarfPlanet(double m, const VectorND& p, const VectorND& v)
+    : CelestialBody(m, p, v) {
 }
 
 Appearance DwarfPlanet::appearance() const {
-    Appearance result = CelestialBody::appearance();
-    result.symbol = 'D';
-    result.radius = 0.18;
-    result.color = {160, 180, 200};
-    result.surface = SurfaceStyle::Cratered;
-    return result;
+    Appearance res = CelestialBody::appearance();
+    res.sym = 'D';
+    res.r = 0.18;
+    res.col = {160, 180, 200};
+    res.surface = SurfaceStyle::Cratered;
+    return res;
 }
 
 const char* DwarfPlanet::typeName() const {

@@ -53,9 +53,9 @@ namespace Theme {
         return static_cast<int>(MeasureTextEx(font(), label, static_cast<float>(size), 1.0f).x);
     }
 
-    inline void drawText(const char* label, int x, int y, int size, Color color) {
+    inline void drawText(const char* label, int x, int y, int size, Color col) {
         DrawTextEx(font(), label, {static_cast<float>(x), static_cast<float>(y)},
-                   static_cast<float>(size), 1.0f, color);
+                   static_cast<float>(size), 1.0f, col);
     }
 
     inline void surface(int x, int y, int width, int height) {
@@ -85,19 +85,19 @@ namespace Theme {
         if (selected) DrawRectangleRounded({bounds.x + 4, bounds.y + 7, 3, bounds.height - 14}, 0.5f, 4, active);
     }
 
-    inline void centeredText(const char* label, Rectangle bounds, int size, Color color) {
+    inline void centeredText(const char* label, Rectangle bounds, int size, Color col) {
         int width = textWidth(label, size);
         drawText(label, static_cast<int>(bounds.x + (bounds.width - width) / 2),
-                 static_cast<int>(bounds.y + (bounds.height - size) / 2), size, color);
+                 static_cast<int>(bounds.y + (bounds.height - size) / 2), size, col);
     }
 
-    inline void eyeMark(int x, int y, float size, Color color) {
+    inline void eyeMark(int x, int y, float size, Color col) {
         float pulse = 0.88f + 0.12f * sinf(static_cast<float>(GetTime()) * 1.3f);
-        DrawEllipseLines(x, y, size * pulse, size * 0.48f * pulse, Fade(color, 0.78f));
-        DrawCircle(x, y, size * 0.20f, Fade(color, 0.88f));
+        DrawEllipseLines(x, y, size * pulse, size * 0.48f * pulse, Fade(col, 0.78f));
+        DrawCircle(x, y, size * 0.20f, Fade(col, 0.88f));
         DrawCircle(x, y, size * 0.09f, background);
-        DrawLine(x, y - static_cast<int>(size * 0.74f), x, y - static_cast<int>(size * 0.54f), Fade(color, 0.5f));
-        DrawLine(x, y + static_cast<int>(size * 0.54f), x, y + static_cast<int>(size * 0.74f), Fade(color, 0.5f));
+        DrawLine(x, y - static_cast<int>(size * 0.74f), x, y - static_cast<int>(size * 0.54f), Fade(col, 0.5f));
+        DrawLine(x, y + static_cast<int>(size * 0.54f), x, y + static_cast<int>(size * 0.74f), Fade(col, 0.5f));
     }
 
     inline void gothicBackdrop() {

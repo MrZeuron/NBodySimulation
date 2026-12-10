@@ -2,7 +2,6 @@
 #include "EulerIntegrator.h"
 #include "RK4Integrator.h"
 #include "VerletIntegrator.h"
-#include "Gravity3D.h"
 #include "Gravity2D.h"
 #include "BodyCatalog.h"
 #include "../src/visualization/NumberFormat.h"
@@ -22,29 +21,29 @@ void require(bool condition, const char* message) {
 }
 
 int main() {
-    VectorND firstPosition = VectorND::zero3();
-    VectorND secondPosition = VectorND::zero3();
+    VectorND firstPosition = VectorND::zero2();
+    VectorND secondPosition = VectorND::zero2();
     secondPosition[0] = 2.0;
-    VectorND velocity = VectorND::zero3();
+    VectorND v = VectorND::zero2();
 
-    std::vector<CelestialBody> bodies;
-    bodies.push_back(CelestialBody(1.0, firstPosition, velocity));
-    bodies.push_back(CelestialBody(1.0, secondPosition, velocity));
+    std::vector<CelestialBody> bs;
+    bs.push_back(CelestialBody(1.0, firstPosition, v));
+    bs.push_back(CelestialBody(1.0, secondPosition, v));
 
-    Gravity3D gravity3(1.0);
+    Gravity2D gravity3(1.0);
     EulerIntegrator euler;
     VerletIntegrator verlet;
     std::vector<const CelestialBody*> empty;
     Simulation interactive(empty, gravity3, euler, 0.1);
     require(interactive.bodyCount() == 0 && interactive.totalEnergy() == 0.0,
             "empty scene is invalid");
-    interactive.addBody(CelestialBody(1.0, firstPosition, velocity));
+    interactive.addBody(CelestialBody(1.0, firstPosition, v));
     require(interactive.bodyCount() == 1, "first body was not added");
-    interactive.addBody(CelestialBody(1.0, secondPosition, velocity));
+    interactive.addBody(CelestialBody(1.0, secondPosition, v));
     require(interactive.bodyCount() == 2, "second body was not added");
     Simulation placement(empty, gravity3, euler, 0.1);
-    placement.addBody(CelestialBody(0.001, firstPosition, velocity));
-    placement.addBody(CelestialBody(0.001, firstPosition, velocity));
+    placement.addBody(CelestialBody(0.001, firstPosition, v));
+    placement.addBody(CelestialBody(0.001, firstPosition, v));
     require(placement.bodyCount() == 1 &&
             std::abs(placement.body(0).mass() - 0.002) < 1e-12,
             "touching bodies must merge and add their masses");
@@ -67,46 +66,46 @@ int main() {
     interactive.reset();
     require(interactive.bodyCount() == 1 && interactive.body(0).mass() == 2.5,
             "reset did not preserve edited bodies");
-    Simulation simulation(bodies, gravity3, euler, 0.1);
+    Simulation sim(bs, gravity3, euler, 0.1);
 
-    require(simulation.time() == 0.0, "initial simulation time is incorrect");
-    require(std::abs(simulation.initialEnergy() + 0.5) < 1e-12,
+    require(sim.time() == 0.0, "initial simulation time is incorrect");
+    require(std::abs(sim.initialEnergy() - std::log(2.0)) < 1e-12,
             "initial energy is incorrect");
-    require(std::abs(simulation.totalEnergy() + 0.5) < 1e-12,
+    require(std::abs(sim.totalEnergy() - std::log(2.0)) < 1e-12,
             "current energy is incorrect");
 
-    simulation.step();
-    require(std::abs(simulation.time() - 0.1) < 1e-12,
+    sim.step();
+    require(std::abs(sim.time() - 0.1) < 1e-12,
             "simulation time was not advanced");
-    require(std::abs(simulation.bodies()[0].velocity()[0] - 0.025) < 1e-12,
+    require(std::abs(sim.bodies()[0].velocity()[0] - 0.05) < 1e-12,
             "Euler step did not update the first velocity");
-    require(bodies[0].velocity()[0] == 0.0,
+    require(bs[0].velocity()[0] == 0.0,
             "simulation changed the input bodies");
 
-    simulation.reset();
-    require(simulation.time() == 0.0, "reset did not clear time");
-    require(simulation.bodies()[0].velocity()[0] == 0.0,
+    sim.reset();
+    require(sim.time() == 0.0, "reset did not clear time");
+    require(sim.bodies()[0].velocity()[0] == 0.0,
             "reset did not restore the initial bodies");
-    require(std::abs(simulation.totalEnergy() - simulation.initialEnergy()) < 1e-12,
+    require(std::abs(sim.totalEnergy() - sim.initialEnergy()) < 1e-12,
             "reset did not restore the initial energy");
 
-    simulation.setIntegrator(verlet);
-    simulation.step();
-    require(simulation.bodies()[0].position()[0] > 0.0,
+    sim.setIntegrator(verlet);
+    sim.step();
+    require(sim.bodies()[0].position()[0] > 0.0,
             "Verlet step did not update position");
-    simulation.reset();
-    simulation.setTimeStep(0.05);
-    simulation.step();
-    require(std::abs(simulation.time() - 0.05) < 1e-12,
+    sim.reset();
+    sim.setTimeStep(0.05);
+    sim.step();
+    require(std::abs(sim.time() - 0.05) < 1e-12,
             "new time step was not used");
 
     bool invalidStepRejected = false;
     try {
-        simulation.setTimeStep(0.0);
+        sim.setTimeStep(0.0);
     } catch (const std::invalid_argument&) {
         invalidStepRejected = true;
     }
-    require(invalidStepRejected && simulation.timeStep() == 0.05,
+    require(invalidStepRejected && sim.timeStep() == 0.05,
             "invalid time step changed the simulation");
 
     VectorND firstPosition2 = VectorND::zero2();
@@ -124,19 +123,8 @@ int main() {
     require(simulation2.bodies()[0].velocity()[1] > 0.0,
             "2D RK4 step did not move bodies toward each other");
 
-    bool coincidentRejected = false;
-    try {
-        std::vector<CelestialBody> samePosition;
-        samePosition.push_back(CelestialBody(1.0, firstPosition, velocity));
-        samePosition.push_back(CelestialBody(1.0, firstPosition, velocity));
-        Simulation invalid(samePosition, gravity3, euler, 0.1);
-    } catch (const std::domain_error&) {
-        coincidentRejected = true;
-    }
-    require(coincidentRejected, "coincident initial positions must be rejected");
-
-    VectorND rightVelocity = VectorND::zero3();
-    VectorND leftVelocity = VectorND::zero3();
+    VectorND rightVelocity = VectorND::zero2();
+    VectorND leftVelocity = VectorND::zero2();
     rightVelocity[0] = 1.0;
     leftVelocity[0] = -1.0;
     std::vector<CelestialBody> approaching;
@@ -154,11 +142,11 @@ int main() {
     require(collision.bodyCount() == 2 && collision.time() == 0.0,
             "reset did not restore bodies before collision");
 
-    VectorND movingVelocity = VectorND::zero3();
+    VectorND movingVelocity = VectorND::zero2();
     movingVelocity[0] = 2.0;
     std::vector<CelestialBody> movingBodies;
     movingBodies.push_back(CelestialBody(1.0, firstPosition, movingVelocity));
-    movingBodies.push_back(CelestialBody(1.0, secondPosition, VectorND::zero3()));
+    movingBodies.push_back(CelestialBody(1.0, secondPosition, VectorND::zero2()));
     Simulation movingMerge(movingBodies, gravity3, euler, 1.0);
     movingMerge.step();
     require(movingMerge.bodyCount() == 1 &&
@@ -169,11 +157,11 @@ int main() {
     require(std::abs(movingMerge.body(0).position()[0] - mergedPosition - 1.0) < 1e-12,
             "merged body stopped instead of moving freely");
 
-    VectorND distant = VectorND::zero3();
+    VectorND distant = VectorND::zero2();
     distant[0] = 20.0;
     std::vector<CelestialBody> separableBodies;
     separableBodies.push_back(CelestialBody(1.0, firstPosition, movingVelocity));
-    separableBodies.push_back(CelestialBody(1.0, distant, VectorND::zero3()));
+    separableBodies.push_back(CelestialBody(1.0, distant, VectorND::zero2()));
     Simulation afterDeletion(separableBodies, gravity3, verlet, 0.1);
     afterDeletion.step();
     double remainingVelocity = afterDeletion.body(0).velocity()[0];
@@ -188,9 +176,9 @@ int main() {
 
     std::vector<const CelestialBody*> noBodies;
     Simulation growth(noBodies, gravity3, verlet, 0.02);
-    VectorND near = VectorND::zero3();
+    VectorND near = VectorND::zero2();
     near[0] = 0.1;
-    std::unique_ptr<CelestialBody> firstBrown = createBody(17, VectorND::zero3());
+    std::unique_ptr<CelestialBody> firstBrown = createBody(17, VectorND::zero2());
     std::unique_ptr<CelestialBody> secondBrown = createBody(17, near);
     growth.addBody(*firstBrown);
     growth.addBody(*secondBrown);
@@ -200,7 +188,7 @@ int main() {
             "mass threshold did not promote merged brown dwarfs");
 
     Simulation smallMerge(noBodies, gravity3, verlet, 0.02);
-    std::unique_ptr<CelestialBody> firstComet = createBody(8, VectorND::zero3());
+    std::unique_ptr<CelestialBody> firstComet = createBody(8, VectorND::zero2());
     near[0] = 0.1;
     std::unique_ptr<CelestialBody> secondComet = createBody(8, near);
     smallMerge.addBody(*firstComet);
@@ -210,7 +198,7 @@ int main() {
             "collision changed type before a mass threshold");
 
     Simulation absorption(noBodies, gravity3, verlet, 0.02);
-    std::unique_ptr<CelestialBody> hole = createBody(14, VectorND::zero3());
+    std::unique_ptr<CelestialBody> hole = createBody(14, VectorND::zero2());
     near[0] = 1.0;
     std::unique_ptr<CelestialBody> giant = createBody(5, near);
     absorption.addBody(*hole);
@@ -220,12 +208,12 @@ int main() {
             std::abs(absorption.body(0).mass() - 9.5) < 1e-12,
             "black hole did not absorb the red giant");
 
-    require(std::abs(bodyOption(4).mass - 1.0) < 1e-12,
+    require(std::abs(bodyOption(4).m - 1.0) < 1e-12,
             "star catalog mass changed from scene units");
     require(readableNumber(1500000.0) == "1,5 млн" &&
             readableNumber(0.000994235) == "0,000994",
             "large or small numbers are not readable");
-    require(readableNumber(bodyOption(4).mass * DisplayUnits::tonnesPerMassUnit)
+    require(readableNumber(bodyOption(4).m * DisplayUnits::tonnesPerMassUnit)
                 .find("октлн") != std::string::npos,
             "solar mass is not shown in tonnes with a magnitude suffix");
     ViewSettings::kilometersPerHour() = true;

@@ -1,17 +1,17 @@
 #include "BlackHole.h"
 
-BlackHole::BlackHole(double mass, const VectorND& position, const VectorND& velocity)
-    : StellarRemnant(mass, position, velocity) {
+BlackHole::BlackHole(double m, const VectorND& p, const VectorND& v)
+    : StellarRemnant(m, p, v) {
 }
 
 Appearance BlackHole::appearance() const {
-    Appearance result = StellarRemnant::appearance();
-    result.symbol = 'B';
-    result.radius = 0.3;
-    result.color = {25, 20, 35};
-    result.glow = 0.0;
-    result.surface = SurfaceStyle::Dark;
-    return result;
+    Appearance res = StellarRemnant::appearance();
+    res.sym = 'B';
+    res.r = 0.3;
+    res.col = {25, 20, 35};
+    res.gl = 0.0;
+    res.surface = SurfaceStyle::Dark;
+    return res;
 }
 
 const char* BlackHole::typeName() const {

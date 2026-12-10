@@ -51,131 +51,131 @@ int bodyGroupCount() {
     return sizeof(groupNames) / sizeof(groupNames[0]);
 }
 
-const char* bodyGroupName(int group) {
-    if (group < 0 || group >= bodyGroupCount()) {
+const char* bodyGroupName(int g) {
+    if (g < 0 || g >= bodyGroupCount()) {
         throw std::out_of_range("Body group is out of range");
     }
-    return groupNames[group];
+    return groupNames[g];
 }
 
 int bodyTypeCount() {
     return sizeof(options) / sizeof(options[0]);
 }
 
-const BodyOption& bodyOption(int kind) {
-    if (kind < 0 || kind >= bodyTypeCount()) {
+const BodyOption& bodyOption(int k) {
+    if (k < 0 || k >= bodyTypeCount()) {
         throw std::out_of_range("Body type is out of range");
     }
-    return options[kind];
+    return options[k];
 }
 
-int bodyCountInGroup(int group) {
-    bodyGroupName(group);
+int bodyCountInGroup(int g) {
+    bodyGroupName(g);
     int count = 0;
-    for (int kind = 0; kind < bodyTypeCount(); ++kind) {
-        if (options[kind].group == group) ++count;
+    for (int k = 0; k < bodyTypeCount(); ++k) {
+        if (options[k].g == g) ++count;
     }
     return count;
 }
 
-int bodyTypeInGroup(int group, int slot) {
-    bodyGroupName(group);
-    if (slot < 0) return -1;
-    for (int kind = 0; kind < bodyTypeCount(); ++kind) {
-        if (options[kind].group == group) {
-            if (slot == 0) return kind;
-            --slot;
+int bodyTypeInGroup(int g, int sl) {
+    bodyGroupName(g);
+    if (sl < 0) return -1;
+    for (int k = 0; k < bodyTypeCount(); ++k) {
+        if (options[k].g == g) {
+            if (sl == 0) return k;
+            --sl;
         }
     }
     return -1;
 }
 
-std::unique_ptr<CelestialBody> createBody(int kind, const VectorND& position) {
-    const BodyOption& option = bodyOption(kind);
-    VectorND velocity(position.dimension());
-    switch (kind) {
-    case 0: return std::make_unique<RockyPlanet>(option.mass, position, velocity);
-    case 1: return std::make_unique<GasGiant>(option.mass, position, velocity);
-    case 2: return std::make_unique<IceGiant>(option.mass, position, velocity);
-    case 3: return std::make_unique<RedDwarf>(option.mass, position, velocity);
-    case 4: return std::make_unique<YellowDwarf>(option.mass, position, velocity);
-    case 5: return std::make_unique<RedGiant>(option.mass, position, velocity);
-    case 6: return std::make_unique<Supergiant>(option.mass, position, velocity);
-    case 7: return std::make_unique<Asteroid>(option.mass, position, velocity);
-    case 8: return std::make_unique<Comet>(option.mass, position, velocity);
-    case 9: return std::make_unique<Meteoroid>(option.mass, position, velocity);
-    case 10: return std::make_unique<WhiteDwarf>(option.mass, position, velocity);
-    case 11: return std::make_unique<NeutronStar>(option.mass, position, velocity);
-    case 12: return std::make_unique<Pulsar>(option.mass, position, velocity);
-    case 13: return std::make_unique<Magnetar>(option.mass, position, velocity);
-    case 14: return std::make_unique<BlackHole>(option.mass, position, velocity);
-    case 15: return std::make_unique<Moon>(option.mass, position, velocity);
-    case 16: return std::make_unique<DwarfPlanet>(option.mass, position, velocity);
-    case 17: return std::make_unique<BrownDwarf>(option.mass, position, velocity);
+std::unique_ptr<CelestialBody> createBody(int k, const VectorND& p) {
+    const BodyOption& option = bodyOption(k);
+    VectorND v(p.dimension());
+    switch (k) {
+    case 0: return std::make_unique<RockyPlanet>(option.m, p, v);
+    case 1: return std::make_unique<GasGiant>(option.m, p, v);
+    case 2: return std::make_unique<IceGiant>(option.m, p, v);
+    case 3: return std::make_unique<RedDwarf>(option.m, p, v);
+    case 4: return std::make_unique<YellowDwarf>(option.m, p, v);
+    case 5: return std::make_unique<RedGiant>(option.m, p, v);
+    case 6: return std::make_unique<Supergiant>(option.m, p, v);
+    case 7: return std::make_unique<Asteroid>(option.m, p, v);
+    case 8: return std::make_unique<Comet>(option.m, p, v);
+    case 9: return std::make_unique<Meteoroid>(option.m, p, v);
+    case 10: return std::make_unique<WhiteDwarf>(option.m, p, v);
+    case 11: return std::make_unique<NeutronStar>(option.m, p, v);
+    case 12: return std::make_unique<Pulsar>(option.m, p, v);
+    case 13: return std::make_unique<Magnetar>(option.m, p, v);
+    case 14: return std::make_unique<BlackHole>(option.m, p, v);
+    case 15: return std::make_unique<Moon>(option.m, p, v);
+    case 16: return std::make_unique<DwarfPlanet>(option.m, p, v);
+    case 17: return std::make_unique<BrownDwarf>(option.m, p, v);
     default: throw std::out_of_range("Body type is out of range");
     }
 }
 
-static int kindOf(const CelestialBody& body) {
+static int kindOf(const CelestialBody& b) {
     static const char* typeNames[] = {
         "RockyPlanet", "GasGiant", "IceGiant", "RedDwarf", "YellowDwarf",
         "RedGiant", "Supergiant", "Asteroid", "Comet", "Meteoroid",
         "WhiteDwarf", "NeutronStar", "Pulsar", "Magnetar", "BlackHole",
         "Moon", "DwarfPlanet", "BrownDwarf"
     };
-    for (int kind = 0; kind < bodyTypeCount(); ++kind) {
-        if (body.typeName() == std::string(typeNames[kind])) return kind;
+    for (int k = 0; k < bodyTypeCount(); ++k) {
+        if (b.typeName() == std::string(typeNames[k])) return k;
     }
     return 7;
 }
 
 std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,
                                            const CelestialBody& second) {
-    double mass = first.mass() + second.mass();
-    if (!std::isfinite(mass)) throw std::overflow_error("Merged mass is not finite");
-    VectorND position = (first.position() * first.mass() +
-                         second.position() * second.mass()) * (1.0 / mass);
-    VectorND velocity = (first.velocity() * first.mass() +
-                         second.velocity() * second.mass()) * (1.0 / mass);
+    double m = first.mass() + second.mass();
+    if (!std::isfinite(m)) throw std::overflow_error("Merged mass is not finite");
+    VectorND p = (first.position() * first.mass() +
+                         second.position() * second.mass()) * (1.0 / m);
+    VectorND v = (first.velocity() * first.mass() +
+                         second.velocity() * second.mass()) * (1.0 / m);
 
     // Условные пороги для игровой модели, а не модель эволюции звёзд.
     std::string firstType = first.typeName();
     std::string secondType = second.typeName();
     const CelestialBody& larger = first.mass() >= second.mass() ? first : second;
     double largerMass = larger.mass();
-    int kind = kindOf(larger);
-    if (firstType == "BlackHole" || secondType == "BlackHole" || mass >= 10.0) {
-        kind = 14;
+    int k = kindOf(larger);
+    if (firstType == "BlackHole" || secondType == "BlackHole" || m >= 10.0) {
+        k = 14;
     } else if (firstType == "NeutronStar" || firstType == "Pulsar" ||
                firstType == "Magnetar" || secondType == "NeutronStar" ||
                secondType == "Pulsar" || secondType == "Magnetar") {
-        if (mass >= 2.5) kind = 14;
+        if (m >= 2.5) k = 14;
         else if (firstType == "NeutronStar" || firstType == "Pulsar" ||
-                 firstType == "Magnetar") kind = kindOf(first);
-        else kind = kindOf(second);
+                 firstType == "Magnetar") k = kindOf(first);
+        else k = kindOf(second);
     } else if (firstType == "WhiteDwarf" || secondType == "WhiteDwarf") {
-        kind = mass >= 1.4 ? 11 : 10;
-    } else if (mass >= 3.0 && largerMass < 3.0) {
-        kind = 6;
-    } else if (mass >= 1.2 && largerMass < 1.2) {
-        kind = 5;
-    } else if (mass >= 0.5 && largerMass < 0.5) {
-        kind = 4;
-    } else if (mass >= 0.08 && largerMass < 0.08) {
-        kind = 3;
-    } else if (mass >= 0.01 && largerMass < 0.01) {
-        kind = 17;
-    } else if (mass >= 0.0003 && largerMass < 0.0003) {
-        kind = 1;
-    } else if (mass >= 0.00003 && largerMass < 0.00003) {
-        kind = 2;
-    } else if (mass >= 0.000001 && largerMass < 0.000001) {
-        kind = 0;
-    } else if (mass >= 0.00000001 && largerMass < 0.00000001) {
-        kind = 16;
+        k = m >= 1.4 ? 11 : 10;
+    } else if (m >= 3.0 && largerMass < 3.0) {
+        k = 6;
+    } else if (m >= 1.2 && largerMass < 1.2) {
+        k = 5;
+    } else if (m >= 0.5 && largerMass < 0.5) {
+        k = 4;
+    } else if (m >= 0.08 && largerMass < 0.08) {
+        k = 3;
+    } else if (m >= 0.01 && largerMass < 0.01) {
+        k = 17;
+    } else if (m >= 0.0003 && largerMass < 0.0003) {
+        k = 1;
+    } else if (m >= 0.00003 && largerMass < 0.00003) {
+        k = 2;
+    } else if (m >= 0.000001 && largerMass < 0.000001) {
+        k = 0;
+    } else if (m >= 0.00000001 && largerMass < 0.00000001) {
+        k = 16;
     }
-    std::unique_ptr<CelestialBody> result = createBody(kind, position);
-    result->setMass(mass);
-    result->setVelocity(velocity);
-    return result;
+    std::unique_ptr<CelestialBody> res = createBody(k, p);
+    res->setMass(m);
+    res->setVelocity(v);
+    return res;
 }

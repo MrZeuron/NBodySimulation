@@ -1,15 +1,15 @@
 #include "Meteoroid.h"
 
-Meteoroid::Meteoroid(double mass, const VectorND& position, const VectorND& velocity)
-    : SmallBody(mass, position, velocity) {
+Meteoroid::Meteoroid(double m, const VectorND& p, const VectorND& v)
+    : SmallBody(m, p, v) {
 }
 
 Appearance Meteoroid::appearance() const {
-    Appearance result = SmallBody::appearance();
-    result.symbol = 't';
-    result.radius = 0.06;
-    result.color = {135, 125, 120};
-    return result;
+    Appearance res = SmallBody::appearance();
+    res.sym = 't';
+    res.r = 0.06;
+    res.col = {135, 125, 120};
+    return res;
 }
 
 const char* Meteoroid::typeName() const {

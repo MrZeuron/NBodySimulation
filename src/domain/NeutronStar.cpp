@@ -1,16 +1,16 @@
 #include "NeutronStar.h"
 
-NeutronStar::NeutronStar(double mass, const VectorND& position, const VectorND& velocity)
-    : StellarRemnant(mass, position, velocity) {
+NeutronStar::NeutronStar(double m, const VectorND& p, const VectorND& v)
+    : StellarRemnant(m, p, v) {
 }
 
 Appearance NeutronStar::appearance() const {
-    Appearance result = StellarRemnant::appearance();
-    result.symbol = 'N';
-    result.radius = 0.18;
-    result.color = {155, 175, 255};
-    result.glow = 0.9;
-    return result;
+    Appearance res = StellarRemnant::appearance();
+    res.sym = 'N';
+    res.r = 0.18;
+    res.col = {155, 175, 255};
+    res.gl = 0.9;
+    return res;
 }
 
 const char* NeutronStar::typeName() const {

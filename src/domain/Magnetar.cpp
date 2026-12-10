@@ -1,15 +1,15 @@
 #include "Magnetar.h"
 
-Magnetar::Magnetar(double mass, const VectorND& position, const VectorND& velocity)
-    : NeutronStar(mass, position, velocity) {
+Magnetar::Magnetar(double m, const VectorND& p, const VectorND& v)
+    : NeutronStar(m, p, v) {
 }
 
 Appearance Magnetar::appearance() const {
-    Appearance result = NeutronStar::appearance();
-    result.symbol = 'M';
-    result.color = {225, 145, 245};
-    result.glow = 1.5;
-    return result;
+    Appearance res = NeutronStar::appearance();
+    res.sym = 'M';
+    res.col = {225, 145, 245};
+    res.gl = 1.5;
+    return res;
 }
 
 const char* Magnetar::typeName() const {
