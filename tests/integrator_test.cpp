@@ -1,6 +1,5 @@
 #include "EulerIntegrator.h"
-#include "Gravity3D.h"
-#include "Gravity4D.h"
+#include "Gravity2D.h"
 #include "RK4Integrator.h"
 #include "VerletIntegrator.h"
 
@@ -13,21 +12,21 @@
 // Простая модель с постоянным ускорением проверяет формулы трёх методов.
 class ConstantAcceleration : public GravityModel {
 public:
-    ConstantAcceleration(std::size_t dimension, double acceleration)
-        : dimension_(dimension), acceleration_(acceleration) {
+    ConstantAcceleration(std::size_t d, double a)
+        : d1(d), acceleration_(a) {
     }
 
     std::size_t dimension() const override {
-        return dimension_;
+        return d1;
     }
 
     std::vector<VectorND> calculateAccelerations(
-        const std::vector<CelestialBody>& bodies) const override {
-        std::vector<VectorND> result(bodies.size(), VectorND(dimension_));
-        for (std::size_t i = 0; i < result.size(); ++i) {
-            result[i][dimension_ - 1] = acceleration_;
+        const std::vector<CelestialBody>& bs) const override {
+        std::vector<VectorND> res(bs.size(), VectorND(d1));
+        for (std::size_t i = 0; i < res.size(); ++i) {
+            res[i][d1 - 1] = acceleration_;
         }
-        return result;
+        return res;
     }
 
     double potentialEnergy(const std::vector<CelestialBody>&) const override {
@@ -35,7 +34,7 @@ public:
     }
 
 private:
-    std::size_t dimension_;
+    std::size_t d1;
     double acceleration_;
 };
 
@@ -46,43 +45,43 @@ void require(bool condition, const char* message) {
     }
 }
 
-void checkStep(const Integrator& integrator, std::size_t dimension,
+void checkStep(const Integrator& integrator, std::size_t d,
                double expectedPosition) {
-    VectorND position(dimension);
-    VectorND velocity(dimension);
-    velocity[dimension - 1] = 2.0;
+    VectorND p(d);
+    VectorND v(d);
+    v[d - 1] = 2.0;
 
-    std::vector<CelestialBody> bodies;
-    bodies.push_back(CelestialBody(1.0, position, velocity));
-    ConstantAcceleration gravity(dimension, 3.0);
+    std::vector<CelestialBody> bs;
+    bs.push_back(CelestialBody(1.0, p, v));
+    ConstantAcceleration gravity(d, 3.0);
 
-    std::vector<CelestialBody> result = integrator.step(bodies, gravity, 0.5);
-    require(result.size() == 1, "integrator changed body count");
-    require(std::abs(result[0].position()[dimension - 1] - expectedPosition) < 1e-12,
+    std::vector<CelestialBody> res = integrator.step(bs, gravity, 0.5);
+    require(res.size() == 1, "integrator changed body count");
+    require(std::abs(res[0].position()[d - 1] - expectedPosition) < 1e-12,
             "integrator position is incorrect");
-    require(std::abs(result[0].velocity()[dimension - 1] - 3.5) < 1e-12,
+    require(std::abs(res[0].velocity()[d - 1] - 3.5) < 1e-12,
             "integrator velocity is incorrect");
-    require(bodies[0].position()[dimension - 1] == 0.0,
+    require(bs[0].position()[d - 1] == 0.0,
             "integrator changed the original state");
 }
 
 void checkGravityStep(const Integrator& integrator, const GravityModel& gravity) {
-    std::size_t axis = gravity.dimension() - 1;
+    std::size_t ax = gravity.dimension() - 1;
     VectorND firstPosition(gravity.dimension());
     VectorND secondPosition(gravity.dimension());
-    secondPosition[axis] = 2.0;
-    VectorND velocity(gravity.dimension());
+    secondPosition[ax] = 2.0;
+    VectorND v(gravity.dimension());
 
-    std::vector<CelestialBody> bodies;
-    bodies.push_back(CelestialBody(1.0, firstPosition, velocity));
-    bodies.push_back(CelestialBody(1.0, secondPosition, velocity));
+    std::vector<CelestialBody> bs;
+    bs.push_back(CelestialBody(1.0, firstPosition, v));
+    bs.push_back(CelestialBody(1.0, secondPosition, v));
 
-    std::vector<CelestialBody> result = integrator.step(bodies, gravity, 0.1);
-    require(result[0].velocity()[axis] > 0.0,
+    std::vector<CelestialBody> res = integrator.step(bs, gravity, 0.1);
+    require(res[0].velocity()[ax] > 0.0,
             "first body must move toward the second body");
-    require(result[1].velocity()[axis] < 0.0,
+    require(res[1].velocity()[ax] < 0.0,
             "second body must move toward the first body");
-    require(bodies[0].position()[axis] == 0.0,
+    require(bs[0].position()[ax] == 0.0,
             "gravity step changed the original state");
 }
 
@@ -91,25 +90,17 @@ int main() {
     RK4Integrator rk4;
     VerletIntegrator verlet;
 
-    checkStep(euler, 3, 1.0);
-    checkStep(rk4, 3, 1.375);
-    checkStep(verlet, 3, 1.375);
+    checkStep(euler, 2, 1.0);
+    checkStep(rk4, 2, 1.375);
+    checkStep(verlet, 2, 1.375);
 
-    checkStep(euler, 4, 1.0);
-    checkStep(rk4, 4, 1.375);
-    checkStep(verlet, 4, 1.375);
-
-    Gravity3D gravity3(1.0);
-    Gravity4D gravity4(1.0);
-    checkGravityStep(euler, gravity3);
-    checkGravityStep(rk4, gravity3);
-    checkGravityStep(verlet, gravity3);
-    checkGravityStep(euler, gravity4);
-    checkGravityStep(rk4, gravity4);
-    checkGravityStep(verlet, gravity4);
+    Gravity2D gravity2(1.0);
+    checkGravityStep(euler, gravity2);
+    checkGravityStep(rk4, gravity2);
+    checkGravityStep(verlet, gravity2);
 
     std::vector<CelestialBody> emptyBodies;
-    ConstantAcceleration gravity(3, 3.0);
+    ConstantAcceleration gravity(2, 3.0);
     bool invalidStepRejected = false;
     try {
         euler.step(emptyBodies, gravity, 0.0);

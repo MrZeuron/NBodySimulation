@@ -3,98 +3,94 @@
 #include <cmath>
 #include <stdexcept>
 
-VectorND::VectorND(std::size_t dimension)
-    : dimension_(dimension) {
-    requireValidDimension(dimension);
-    components_.fill(0.0);
+VectorND::VectorND(std::size_t d)
+    : d1(d) {
+    requireValidDimension(d);
+    cs.fill(0.0);
 }
 
-VectorND::VectorND(std::size_t dimension, double value)
-    : dimension_(dimension) {
-    requireValidDimension(dimension);
-    components_.fill(value);
+VectorND::VectorND(std::size_t d, double val)
+    : d1(d) {
+    requireValidDimension(d);
+    cs.fill(val);
 }
 
-VectorND VectorND::zero3() {
-    return VectorND(3);
-}
-
-VectorND VectorND::zero4() {
-    return VectorND(4);
+VectorND VectorND::zero2() {
+    return VectorND(2);
 }
 
 std::size_t VectorND::dimension() const {
-    return dimension_;
+    return d1;
 }
 
-double& VectorND::operator[](std::size_t index) {
-    if (index >= dimension_) {
+double& VectorND::operator[](std::size_t ix) {
+    if (ix >= d1) {
         throw std::out_of_range("Vector index is out of range");
     }
-    return components_[index];
+    return cs[ix];
 }
 
-double VectorND::operator[](std::size_t index) const {
-    if (index >= dimension_) {
+double VectorND::operator[](std::size_t ix) const {
+    if (ix >= d1) {
         throw std::out_of_range("Vector index is out of range");
     }
-    return components_[index];
+    return cs[ix];
 }
 
-VectorND VectorND::operator+(const VectorND& other) const {
-    requireMatchingDimension(other);
+VectorND VectorND::operator+(const VectorND& o) const {
+    requireMatchingDimension(o);
 
-    VectorND result(dimension());
+    VectorND res(dimension());
     for (std::size_t i = 0; i < dimension(); ++i) {
-        result[i] = components_[i] + other[i];
+        res[i] = cs[i] + o[i];
     }
-    return result;
+    return res;
 }
 
-VectorND VectorND::operator-(const VectorND& other) const {
-    requireMatchingDimension(other);
+VectorND VectorND::operator-(const VectorND& o) const {
+    requireMatchingDimension(o);
 
-    VectorND result(dimension());
+    VectorND res(dimension());
     for (std::size_t i = 0; i < dimension(); ++i) {
-        result[i] = components_[i] - other[i];
+        res[i] = cs[i] - o[i];
     }
-    return result;
+    return res;
 }
 
-VectorND VectorND::operator*(double scalar) const {
-    VectorND result(dimension());
+VectorND VectorND::operator*(double sc) const {
+    VectorND res(dimension());
     for (std::size_t i = 0; i < dimension(); ++i) {
-        result[i] = components_[i] * scalar;
+        res[i] = cs[i] * sc;
     }
-    return result;
+    return res;
 }
 
-VectorND& VectorND::operator+=(const VectorND& other) {
-    requireMatchingDimension(other);
+VectorND& VectorND::operator+=(const VectorND& o) {
+    requireMatchingDimension(o);
 
     for (std::size_t i = 0; i < dimension(); ++i) {
-        components_[i] += other[i];
+        cs[i] += o[i];
     }
     return *this;
 }
 
-VectorND& VectorND::operator-=(const VectorND& other) {
-    requireMatchingDimension(other);
+VectorND& VectorND::operator-=(const VectorND& o) {
+    requireMatchingDimension(o);
 
     for (std::size_t i = 0; i < dimension(); ++i) {
-        components_[i] -= other[i];
+        cs[i] -= o[i];
     }
     return *this;
 }
 
-double VectorND::dot(const VectorND& other) const {
-    requireMatchingDimension(other);
+double VectorND::dot(const VectorND& o) const {
+    requireMatchingDimension(o);
 
-    double result = 0.0;
+    double res = 0.0;
     for (std::size_t i = 0; i < dimension(); ++i) {
-        result += components_[i] * other[i];
+        res += cs[i] * o[i];
     }
-    return result;
+    return res;
 }
 
 double VectorND::squaredNorm() const {
@@ -105,14 +101,14 @@ double VectorND::norm() const {
     return std::sqrt(squaredNorm());
 }
 
-void VectorND::requireValidDimension(std::size_t dimension) const {
-    if (dimension != 3 && dimension != 4) {
-        throw std::invalid_argument("VectorND supports only 3 or 4 dimensions");
+void VectorND::requireValidDimension(std::size_t d) const {
+    if (d != 2) {
+        throw std::invalid_argument("VectorND supports only 2 dimensions");
     }
 }
 
-void VectorND::requireMatchingDimension(const VectorND& other) const {
-    if (dimension() != other.dimension()) {
+void VectorND::requireMatchingDimension(const VectorND& o) const {
+    if (dimension() != o.dimension()) {
         throw std::invalid_argument("Vector dimensions do not match");
     }
 }

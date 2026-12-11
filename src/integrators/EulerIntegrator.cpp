@@ -1,12 +1,12 @@
 #include "EulerIntegrator.h"
 
 std::vector<CelestialBody> EulerIntegrator::step(
-    const std::vector<CelestialBody>& bodies,
+    const std::vector<CelestialBody>& bs,
     const GravityModel& gravity,
-    double timeStep) const {
-    requireValidStep(timeStep);
+    double dt) const {
+    requireValidStep(dt);
 
-    std::vector<VectorND> velocities = velocitiesOf(bodies);
-    std::vector<VectorND> accelerations = accelerationsOf(bodies, gravity);
-    return makeStage(bodies, velocities, accelerations, timeStep);
+    std::vector<VectorND> velocities = velocitiesOf(bs);
+    std::vector<VectorND> accelerations = accelerationsOf(bs, gravity);
+    return makeStage(bs, velocities, accelerations, dt);
 }

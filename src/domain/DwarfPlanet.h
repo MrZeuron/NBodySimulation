@@ -1,9 +1,9 @@
 #pragma once
-#include "Star.h"
+#include "CelestialBody.h"
 
-class MainSequenceStar : public Star {
+class DwarfPlanet : public CelestialBody {
 public:
-    MainSequenceStar(double mass, const VectorND& position, const VectorND& velocity);
+    DwarfPlanet(double m, const VectorND& p, const VectorND& v);
     Appearance appearance() const override;
     const char* typeName() const override;
     std::unique_ptr<CelestialBody> clone() const override;

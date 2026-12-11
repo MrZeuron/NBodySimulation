@@ -3,6 +3,22 @@
 #include <cmath>
 #include <stdexcept>
 
+// Создаёт тело и сразу проверяет все физические и геометрические данные.
+CelestialBody::CelestialBody(double m,
+                             const VectorND& p,
+                             const VectorND& v)
+    : m1(m),
+      p1(p),
+      v1(v) {
+    requireValidMass(m);
+    requireFinite(p);
+    requireFinite(v);
+
+    if (p.dimension() != v.dimension()) {
+        throw std::invalid_argument("Position and velocity dimensions do not match");
+    }
+}
+
 CelestialBody::~CelestialBody() {
 }
 
@@ -19,85 +35,70 @@ const char* CelestialBody::typeName() const {
 }
 
 const std::string& CelestialBody::name() const {
-    return name_;
+    return n1;
 }
 
-void CelestialBody::setName(const std::string& name) {
-    if (name.size() > 40 || name.find_first_of("\r\n\t\x1b") != std::string::npos) {
+void CelestialBody::setName(const std::string& n) {
+    if (n.size() > 40) {
         throw std::invalid_argument("Body name must be short and contain no terminal controls");
     }
-    for (unsigned char character : name) {
-        if (character < 32 || character == 127) {
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        unsigned char ch = static_cast<unsigned char>(n[i]);
+        if (ch < 32 || ch == 127) {
             throw std::invalid_argument("Body name contains a control character");
         }
     }
-    name_ = name;
-}
-
-// Создаёт тело и сразу проверяет все физические и геометрические данные.
-CelestialBody::CelestialBody(double mass,
-                             const VectorND& position,
-                             const VectorND& velocity)
-    : mass_(mass),
-      position_(position),
-      velocity_(velocity) {
-    requireValidMass(mass);
-    requireFinite(position);
-    requireFinite(velocity);
-
-    if (position.dimension() != velocity.dimension()) {
-        throw std::invalid_argument("Position and velocity dimensions do not match");
-    }
+    n1 = n;
 }
 
 // Геттеры читают состояние тела без передачи возможности изменить массу или векторы.
 double CelestialBody::mass() const {
-    return mass_;
+    return m1;
 }
 
 const VectorND& CelestialBody::position() const {
-    return position_;
+    return p1;
 }
 
 const VectorND& CelestialBody::velocity() const {
-    return velocity_;
+    return v1;
 }
 
 // Сеттеры обновляют состояние только после успешных проверок.
-void CelestialBody::setMass(double mass) {
-    requireValidMass(mass);
-    mass_ = mass;
+void CelestialBody::setMass(double m) {
+    requireValidMass(m);
+    m1 = m;
 }
 
-void CelestialBody::setPosition(const VectorND& position) {
-    requireFinite(position);
-    if (position.dimension() != position_.dimension()) {
+void CelestialBody::setPosition(const VectorND& p) {
+    requireFinite(p);
+    if (p.dimension() != p1.dimension()) {
         throw std::invalid_argument("Position dimension does not match the body");
     }
-    position_ = position;
+    p1 = p;
 }
 
-void CelestialBody::setVelocity(const VectorND& velocity) {
-    requireFinite(velocity);
-    if (velocity.dimension() != velocity_.dimension()) {
+void CelestialBody::setVelocity(const VectorND& v) {
+    requireFinite(v);
+    if (v.dimension() != v1.dimension()) {
         throw std::invalid_argument("Velocity dimension does not match the body");
     }
-    velocity_ = velocity;
+    v1 = v;
 }
 
-void CelestialBody::setState(const VectorND& position, const VectorND& velocity) {
-    requireFinite(position);
-    requireFinite(velocity);
-    if (position.dimension() != velocity.dimension()) {
+void CelestialBody::setState(const VectorND& p, const VectorND& v) {
+    requireFinite(p);
+    requireFinite(v);
+    if (p.dimension() != v.dimension()) {
         throw std::invalid_argument("State vector dimensions do not match");
     }
-    position_ = position;
-    velocity_ = velocity;
+    p1 = p;
+    v1 = v;
 }
 
 // Масса должна быть конечным положительным числом.
-void CelestialBody::requireValidMass(double mass) const {
-    if (!std::isfinite(mass) || mass <= 0.0) {
+void CelestialBody::requireValidMass(double m) const {
+    if (!std::isfinite(m) || m <= 0.0) {
         throw std::invalid_argument("Mass must be finite and positive");
     }
 }

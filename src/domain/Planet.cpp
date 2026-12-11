@@ -2,21 +2,21 @@
 #include <cmath>
 #include <stdexcept>
 
-Planet::Planet(double mass, const VectorND& position, const VectorND& velocity,
-               double radius, BodyColor color)
-    : CelestialBody(mass, position, velocity), radius_(radius), color_(color) {
-    if (!std::isfinite(radius) || radius <= 0.0
-        || color.red < 0 || color.red > 255 || color.green < 0 || color.green > 255
-        || color.blue < 0 || color.blue > 255) {
+Planet::Planet(double m, const VectorND& p, const VectorND& v,
+               double r, BodyColor col)
+    : CelestialBody(m, p, v), radius_(r), color_(col) {
+    if (!std::isfinite(r) || r <= 0.0
+        || col.cr < 0 || col.cr > 255 || col.cg < 0 || col.cg > 255
+        || col.cb < 0 || col.cb > 255) {
         throw std::invalid_argument("Invalid planet appearance parameters");
     }
 }
 Appearance Planet::appearance() const {
-    Appearance result;
-    result.symbol = 'P';
-    result.radius = radius_;
-    result.color = color_;
-    return result;
+    Appearance res;
+    res.sym = 'P';
+    res.r = radius_;
+    res.col = color_;
+    return res;
 }
 const char* Planet::typeName() const {
     return "Planet";

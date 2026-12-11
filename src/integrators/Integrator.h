@@ -8,20 +8,20 @@ public:
     virtual ~Integrator();
 
     virtual std::vector<CelestialBody> step(
-        const std::vector<CelestialBody>& bodies,
+        const std::vector<CelestialBody>& bs,
         const GravityModel& gravity,
-        double timeStep) const = 0;
+        double dt) const = 0;
 
 protected:
     std::vector<VectorND> velocitiesOf(
-        const std::vector<CelestialBody>& bodies) const;
+        const std::vector<CelestialBody>& bs) const;
     std::vector<CelestialBody> makeStage(
-        const std::vector<CelestialBody>& bodies,
-        const std::vector<VectorND>& positionSlopes,
-        const std::vector<VectorND>& velocitySlopes,
-        double stageStep) const;
-    void requireValidStep(double timeStep) const;
+        const std::vector<CelestialBody>& bs,
+        const std::vector<VectorND>& ps,
+        const std::vector<VectorND>& vs,
+        double dtS) const;
+    void requireValidStep(double dt) const;
     std::vector<VectorND> accelerationsOf(
-        const std::vector<CelestialBody>& bodies,
+        const std::vector<CelestialBody>& bs,
         const GravityModel& gravity) const;
 };

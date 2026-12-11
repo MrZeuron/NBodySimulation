@@ -1,13 +1,13 @@
 #include "RedGiant.h"
 
-RedGiant::RedGiant(double mass, const VectorND& position, const VectorND& velocity)
-    : Star(mass, position, velocity, 2.5, 4.0, 3500.0) {
+RedGiant::RedGiant(double m, const VectorND& p, const VectorND& v)
+    : Star(m, p, v, 2.1, 4.0, 3500.0) {
 }
 
 Appearance RedGiant::appearance() const {
-    Appearance result = Star::appearance();
-    result.symbol = 'R';
-    return result;
+    Appearance res = Star::appearance();
+    res.sym = 'R';
+    return res;
 }
 
 const char* RedGiant::typeName() const {

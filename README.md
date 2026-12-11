@@ -1,63 +1,37 @@
-# NBodySimulation
+# Симулятор небесных тел
 
-A small C++20 simulator for gravitational interaction of multiple bodies in 3D
-and 4D Euclidean space. The current renderer is an ANSI-colored ASCII scene in
-the terminal. It uses only the C++ standard library and Windows console input.
+Учебная двухмерная симуляция на C++20 с окном raylib. Кнопка «Начать симуляцию» сразу открывает пустую плоскость. Слева находятся раскрывающиеся группы небесных тел. Выберите тело и поставьте его на сцену щелчком. При перетаскивании появляется вектор начальной скорости в сторону, противоположную движению мыши. Во время паузы векторы запуска остаются видимыми. Щелчок по существующему телу открывает справа его свойства, изменение массы и удаление.
 
-## Build and run
+## Сборка
 
-Use GCC (g++) and a Windows terminal with ANSI color support. From the project
-root, build all sources with:
+Нужны компилятор MSYS2 UCRT64 и пакет `mingw-w64-ucrt-x86_64-raylib`. В PowerShell из корня проекта:
 
 ```powershell
 $sources = Get-ChildItem src -Recurse -Filter *.cpp | ForEach-Object { $_.FullName }
-g++ -std=c++20 -Wall -Wextra -pedantic -Isrc/domain -Isrc/physics -Isrc/integrators -Isrc/simulation -Isrc/visualization -Isrc/app @sources main.cpp -o simulator.exe
-```
-
-Run the two-body scenario, or add `--demo` to show every body type. Add `--4d`
-to start in four dimensions. `--frames N` runs a limited number of frames,
-which is useful for a quick smoke test.
-
-```powershell
+g++ -std=c++20 -Wall -Wextra -pedantic @sources main.cpp -lraylib -lopengl32 -lgdi32 -lwinmm -mwindows -o simulator.exe
 ./simulator.exe
-./simulator.exe --demo
-./simulator.exe --demo --4d --frames 30
 ```
 
-The initial masses, coordinates, and velocities are configured in `main.cpp`.
-The view displays time, total energy, short trajectories, labels, and different
-symbols/colors for stars, planets, moons, and asteroids.
+Папка `assets/fonts` со шрифтом DejaVu Sans и лицензией должна находиться рядом с исполняемым файлом.
 
-## Controls
+## Управление
 
-- `Space`: pause/resume
-- `R`: reset to the starting state
-- `1`, `2`, `3`: Euler, RK4, or Verlet integration
-- `+`, `-`: zoom the ASCII view
-- `D`: restart the same scenario in 3D or 4D
-- `[`, `]`: rotate the X/W projection in 4D
-- `Q` or `Esc`: quit
+- Слева — раскрывающиеся группы тел; колесо мыши прокручивает список.
+- Внизу — ползунок скорости времени от 0,1× до 4× и выбор метода интегрирования. Расчётный шаг физики постоянный.
+- ЛКМ на пустой области ставит тело; перетаскивание ЛКМ задаёт скорость «рогаткой».
+- ЛКМ на теле открывает свойства. Масса вводится в тоннах, например `1,5 млн` или `2 млрд`.
+- `WASD` или стрелки перемещают камеру; `Ctrl` ускоряет её движение. Колесо мыши или `+` и `-` меняют масштаб.
+- ПКМ переключает редактор и наблюдатель. В режиме наблюдателя можно перемещать камеру, но нельзя редактировать тела. ПКМ или `Esc` возвращает в редактор.
+- `P` или пробел — пауза; `R` — сброс; `1`, `2`, `3` — выбор численного метода.
+- Справа для выбранного тела раз в полсекунды обновляются смещение, изменение скорости и среднее ускорение.
+- `Esc` или кнопка «Меню» — главное меню; «Выход» закрывает программу.
 
-## Project layout
+В настройках выбираются единицы отображения скорости (`м/с` или `км/ч`) и видимость сетки. Масса показывается в тоннах, большие числа сокращаются как «тыс.», «млн», «млрд» и далее. Настройки действуют в текущем запуске. Положение, размер, время и энергия показаны в условных единицах сцены.
 
-- `src/domain`: vectors, physical bodies, and appearance descriptions
-- `src/physics`: 3D and 4D gravity models
-- `src/integrators`: Euler, RK4, and velocity Verlet methods
-- `src/simulation`: simulation state, stepping, and reset
-- `src/visualization`: ASCII renderer and 4D projection
-- `src/app`: keyboard controls and application loop
-- `tests`: small executable checks for the components
+## Физическая модель
 
-Every body participates in the same gravity calculation. Body subclasses
-provide visual appearance data; these properties do not affect the physics.
-`Simulation` owns polymorphic body copies and borrows its gravity model and
-integrator, which must outlive it.
+Масса звезды в каталоге равна 1, коэффициент притяжения равен 0,2, шаг времени равен 0,02. В плоскости величина силы убывает как `1/r`; на расстояниях меньше единицы сила сглаживается. При столкновении массы и импульсы складываются, а тип результата определяется условными порогами массы.
 
-## Tests
+Одна условная единица массы при выводе соответствует примерно `1,98847 × 10²⁷` тонн. Для подписи скорости одна условная единица соответствует примерно `277 777,78 м/с`. Эти преобразования служат только для интерфейса и не меняют физический расчёт.
 
-The test sources are standalone programs. Compile each test with its required
-project sources. `tests/architecture_test.cpp` covers body polymorphism,
-integrator/model switching, reset, and 3D/4D projection behavior.
-
-The equations and interpretation of the 4D model are described in the project
-documentation used for the coursework.
+Для быстрой проверки запуска используется аргумент `--frames N`. Прежний аргумент `--2d` также принимается для совместимости.
