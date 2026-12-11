@@ -9,6 +9,14 @@
 #include <stdexcept>
 #include <string>
 
+static void drawCircleGradient(Vector2 p, float r, Color inner, Color outer) {
+#if RAYLIB_VERSION_MAJOR >= 6
+    DrawCircleGradient(p, r, inner, outer);
+#else
+    DrawCircleGradient(static_cast<int>(p.x), static_cast<int>(p.y), r, inner, outer);
+#endif
+}
+
 static const char* bodyDisplayName(const CelestialBody& b) {
     static const char* types[] = {
         "RockyPlanet", "GasGiant", "IceGiant", "RedDwarf", "YellowDwarf",
@@ -638,9 +646,11 @@ void Renderer::draw(const Simulation& sim, const char* mn,
     int sceneHeight = GetScreenHeight() - TOP_H - PALETTE_H;
     BeginScissorMode(GROUP_W, TOP_H, sceneWidth, sceneHeight);
     float gl = 0.88f + 0.12f * sinf(static_cast<float>(GetTime()) * 0.55f);
-    DrawCircleGradient(GROUP_W + sceneWidth / 4, TOP_H + sceneHeight / 3,
+    drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth / 4),
+                        static_cast<float>(TOP_H + sceneHeight / 3)},
                        260, {105, 10, 25, static_cast<unsigned char>(42 * gl)}, {105, 10, 25, 0});
-    DrawCircleGradient(GROUP_W + sceneWidth * 3 / 4, TOP_H + sceneHeight * 2 / 3,
+    drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth * 3 / 4),
+                        static_cast<float>(TOP_H + sceneHeight * 2 / 3)},
                        210, {67, 5, 15, static_cast<unsigned char>(32 * gl)}, {67, 5, 15, 0});
     for (int i = 0; i < 180; ++i) {
         int x = GROUP_W + ((i * 193 + 37) % sceneWidth);
@@ -649,7 +659,8 @@ void Renderer::draw(const Simulation& sim, const char* mn,
         Color star = (i % 5 == 0) ? Color{255, 91, 104, 190}
                                   : Color{215, 160, 164, 105};
         DrawCircle(x, y, size, star);
-        if (i % 29 == 0) DrawCircleGradient(x, y, 9, Fade(star, 0.18f), Fade(star, 0));
+        if (i % 29 == 0) drawCircleGradient({static_cast<float>(x), static_cast<float>(y)},
+                                             9, Fade(star, 0.18f), Fade(star, 0));
         if (i % 47 == 0) {
             DrawLine(x - 3, y, x + 3, y, Fade(Theme::accent, 0.34f));
             DrawLine(x, y - 3, x, y + 3, Fade(Theme::accent, 0.34f));
