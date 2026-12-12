@@ -5,11 +5,15 @@
 #include <cctype>
 #include <climits>
 #include <exception>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 bool parseInteger(const std::string& text, int maximum, int& res);
-bool showMainMenu();
+int showMainMenu();
+std::optional<SceneData> showSceneLibrary();
 void showSettings();
 void showError(const char* message);
 
@@ -18,6 +22,7 @@ int main(int argc, char* argv[]) {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_MAXIMIZED);
     InitWindow(1600, 900, "Симулятор небесных тел");
     if (!IsWindowReady()) return 1;
+    SetExitKey(KEY_NULL);
     SetWindowMinSize(1280, 720);
     Theme::loadFont();
     SetTargetFPS(30);
@@ -43,10 +48,19 @@ int main(int argc, char* argv[]) {
             AppController app;
             app.run(frames);
         } else {
-            while (showMainMenu()) {
-                AppController app;
-                app.run();
-                if (app.exitRequested()) break;
+            while (true) {
+                int choice = showMainMenu();
+                if (choice == 0) break;
+                std::optional<SceneData> scene;
+                if (choice == 2) {
+                    scene = showSceneLibrary();
+                    if (!scene) continue;
+                }
+                std::unique_ptr<AppController> app = scene
+                    ? std::make_unique<AppController>(*scene)
+                    : std::make_unique<AppController>();
+                app->run();
+                if (app->exitRequested()) break;
             }
         }
     } catch (const std::exception&) {
@@ -78,89 +92,195 @@ bool parseInteger(const std::string& text, int maximum, int& res) {
     return true;
 }
 
-bool showMainMenu() {
+int showMainMenu() {
     while (!WindowShouldClose()) {
         int centerX = GetScreenWidth() / 2;
         int centerY = GetScreenHeight() / 2;
-        Rectangle st = {static_cast<float>(centerX - 160),
-                           static_cast<float>(centerY - 55), 320, 62};
-        Rectangle settings = {static_cast<float>(centerX - 160),
-                              static_cast<float>(centerY + 27), 320, 62};
-        Rectangle exit = {static_cast<float>(centerX - 160),
-                          static_cast<float>(centerY + 109), 320, 62};
+        Rectangle st = {static_cast<float>(centerX - 205),
+                        static_cast<float>(centerY - 57), 410, 54};
+        Rectangle scenes = {static_cast<float>(centerX - 205),
+                            static_cast<float>(centerY + 11), 410, 54};
+        Rectangle settings = {static_cast<float>(centerX - 205),
+                              static_cast<float>(centerY + 79), 410, 54};
+        Rectangle exit = {static_cast<float>(centerX - 205),
+                          static_cast<float>(centerY + 147), 410, 54};
         BeginDrawing();
         ClearBackground(Theme::background);
         Theme::gothicBackdrop();
-        DrawCircle(centerX + 310, centerY - 180, 215, Fade(Theme::accent, 0.012f));
-        DrawCircleLines(centerX + 310, centerY - 180, 215, Fade(Theme::muted, 0.07f));
-        Theme::eyeMark(centerX + 310, centerY - 180, 45.0f, Fade(Theme::accent, 0.42f));
-        Theme::drawText("НЕБЕСНЫЕ ТЕЛА", centerX - 160, centerY - 200, 18, Theme::muted);
-        Theme::drawText("СИМУЛЯТОР КОСМОСА", centerX - 160, centerY - 165, 30, Theme::text);
-        Theme::drawText("Создайте систему и наблюдайте за ней.", centerX - 160,
-                 centerY - 115, 17, Theme::muted);
-        DrawLine(centerX - 160, centerY - 78, centerX + 160, centerY - 78, Theme::border);
+        DrawRectangleRounded({static_cast<float>(centerX - 240),
+                              static_cast<float>(centerY - 240), 480, 480},
+                             0.035f, 6, Fade(Theme::panel, 0.97f));
+        DrawRectangleRoundedLinesEx({static_cast<float>(centerX - 240),
+                                     static_cast<float>(centerY - 240), 480, 480},
+                                    0.035f, 6, 1, Theme::border);
+        DrawLine(centerX - 210, centerY - 207, centerX - 160, centerY - 207, Theme::accent);
+        Theme::drawText("СИМУЛЯТОР", centerX - 205, centerY - 182, 32, Theme::text);
+        Theme::drawText("НЕБЕСНЫХ ТЕЛ · 2D", centerX - 205, centerY - 137, 18, Theme::muted);
+        Theme::eyeMark(centerX + 165, centerY - 154, 27.0f, Theme::accent);
+        Theme::drawText("Создайте систему или откройте готовую сцену",
+                        centerX - 205, centerY - 91, 15, Theme::muted);
+        DrawLine(centerX - 205, centerY - 69, centerX + 205, centerY - 69, Theme::border);
         Theme::button(st, false, true);
+        Theme::button(scenes, false, true);
         Theme::button(settings, false, true);
         Theme::button(exit, false, true);
-        Theme::centeredText("НАЧАТЬ СИМУЛЯЦИЮ", st, 21, Theme::text);
-        Theme::centeredText("НАСТРОЙКИ", settings, 20, Theme::text);
-        Theme::centeredText("ВЫХОД", exit, 21, Theme::text);
+        Theme::centeredText("НАЧАТЬ СИМУЛЯЦИЮ", st, 19, Theme::text);
+        Theme::centeredText("ГОТОВЫЕ И МОИ СЦЕНЫ", scenes, 18, Theme::text);
+        Theme::centeredText("НАСТРОЙКИ", settings, 18, Theme::text);
+        Theme::centeredText("ВЫХОД", exit, 18, Theme::text);
+        Theme::drawText("ENTER — начать · Q — выход", centerX - 205,
+                        centerY + 210, 14, Theme::muted);
         EndDrawing();
 
         // EndDrawing обновляет ввод: новый экран не получает щелчок со старого.
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             Vector2 mouse = GetMousePosition();
-            if (CheckCollisionPointRec(mouse, st)) return true;
+            if (CheckCollisionPointRec(mouse, st)) return 1;
+            if (CheckCollisionPointRec(mouse, scenes)) return 2;
             if (CheckCollisionPointRec(mouse, settings)) showSettings();
-            if (CheckCollisionPointRec(mouse, exit)) return false;
+            if (CheckCollisionPointRec(mouse, exit)) return 0;
         }
-        if (IsKeyPressed(KEY_ENTER)) return true;
-        if (IsKeyPressed(KEY_Q)) return false;
+        if (IsKeyPressed(KEY_ENTER)) return 1;
+        if (IsKeyPressed(KEY_Q)) return 0;
     }
-    return false;
+    return 0;
+}
+
+std::optional<SceneData> showSceneLibrary() {
+    const std::vector<SceneData> presets = SceneLibrary::presets();
+    const std::vector<std::filesystem::path> files = SceneLibrary::savedFiles();
+    std::vector<std::string> names;
+    for (const auto& path : files) {
+        try { names.push_back(SceneLibrary::load(path).n); }
+        catch (const std::exception&) { names.push_back("Повреждённая сцена"); }
+    }
+    int page = 0;
+    std::string message;
+    while (!WindowShouldClose()) {
+        int cx = GetScreenWidth() / 2;
+        int cy = GetScreenHeight() / 2;
+        Rectangle back = {static_cast<float>(cx - 280), static_cast<float>(cy + 248), 560, 44};
+        Rectangle prev = {static_cast<float>(cx - 280), static_cast<float>(cy + 190), 130, 42};
+        Rectangle next = {static_cast<float>(cx + 150), static_cast<float>(cy + 190), 130, 42};
+        BeginDrawing();
+        ClearBackground(Theme::background);
+        Theme::gothicBackdrop();
+        Rectangle box = {static_cast<float>(cx - 310), static_cast<float>(cy - 320), 620, 640};
+        DrawRectangleRounded(box, 0.03f, 6, Theme::panel);
+        DrawRectangleRoundedLinesEx(box, 0.03f, 6, 1, Theme::border);
+        Theme::drawText("СЦЕНЫ", cx - 280, cy - 288, 29, Theme::text);
+        Theme::drawText("Выберите пример или сохранённый проект", cx - 280, cy - 247, 15, Theme::muted);
+        DrawLine(cx - 280, cy - 220, cx + 280, cy - 220, Theme::border);
+        Theme::drawText("ГОТОВЫЕ СЦЕНЫ", cx - 280, cy - 205, 15, Theme::accent);
+        for (int ix = 0; ix < static_cast<int>(presets.size()); ++ix) {
+            Rectangle row = {static_cast<float>(cx - 280),
+                             static_cast<float>(cy - 176 + ix * 51), 560, 44};
+            Theme::button(row, false, true);
+            Theme::fitText(presets[ix].n.c_str(), {row.x + 16, row.y + 11, 528, 24},
+                           17, Theme::text);
+        }
+        Theme::drawText("МОИ ПРОЕКТЫ", cx - 280, cy - 9, 15, Theme::accent);
+        if (files.empty()) Theme::drawText("Сохранённых проектов пока нет", cx - 280, cy + 25, 16, Theme::muted);
+        for (int ix = 0; ix < 3 && page * 3 + ix < static_cast<int>(files.size()); ++ix) {
+            Rectangle row = {static_cast<float>(cx - 280),
+                             static_cast<float>(cy + 20 + ix * 51), 560, 44};
+            Theme::button(row, false, true);
+            Theme::fitText(names[page * 3 + ix].c_str(),
+                           {row.x + 16, row.y + 11, 528, 24}, 17, Theme::text);
+        }
+        Theme::button(prev, false, page > 0);
+        Theme::button(next, false, (page + 1) * 3 < static_cast<int>(files.size()));
+        Theme::centeredText("НАЗАД", prev, 15, Theme::text);
+        Theme::centeredText("ДАЛЕЕ", next, 15, Theme::text);
+        Theme::drawText(TextFormat("Страница %i", page + 1), cx - 58, cy + 202, 14, Theme::muted);
+        Theme::button(back, false, true);
+        Theme::centeredText("В ГЛАВНОЕ МЕНЮ", back, 17, Theme::text);
+        if (!message.empty()) Theme::drawText(message.c_str(), cx - 280, cy + 299, 14, Theme::active);
+        EndDrawing();
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            Vector2 mouse = GetMousePosition();
+            if (CheckCollisionPointRec(mouse, back)) return std::nullopt;
+            if (CheckCollisionPointRec(mouse, prev) && page > 0) --page;
+            if (CheckCollisionPointRec(mouse, next) && (page + 1) * 3 < static_cast<int>(files.size())) ++page;
+            for (int ix = 0; ix < static_cast<int>(presets.size()); ++ix) {
+                Rectangle row = {static_cast<float>(cx - 280),
+                                 static_cast<float>(cy - 176 + ix * 51), 560, 44};
+                if (CheckCollisionPointRec(mouse, row)) return presets[ix];
+            }
+            for (int ix = 0; ix < 3 && page * 3 + ix < static_cast<int>(files.size()); ++ix) {
+                Rectangle row = {static_cast<float>(cx - 280),
+                                 static_cast<float>(cy + 20 + ix * 51), 560, 44};
+                if (CheckCollisionPointRec(mouse, row)) {
+                    try { return SceneLibrary::load(files[page * 3 + ix]); }
+                    catch (const std::exception&) { message = "Не удалось открыть этот проект"; }
+                }
+            }
+        }
+        if (IsKeyPressed(KEY_ESCAPE)) return std::nullopt;
+    }
+    return std::nullopt;
 }
 
 void showSettings() {
     while (!WindowShouldClose()) {
         int centerX = GetScreenWidth() / 2;
         int centerY = GetScreenHeight() / 2;
-        Rectangle metersPerSecond = {static_cast<float>(centerX - 160),
-                                     static_cast<float>(centerY - 145), 320, 50};
-        Rectangle kilometersPerHour = {static_cast<float>(centerX - 160),
-                                       static_cast<float>(centerY - 87), 320, 50};
-        Rectangle grid2D = {static_cast<float>(centerX - 160),
-                            static_cast<float>(centerY + 12), 320, 50};
-        Rectangle back = {static_cast<float>(centerX - 160),
-                          static_cast<float>(centerY + 95), 320, 50};
+        Rectangle ms = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY - 192), 208, 46};
+        Rectangle kh = {static_cast<float>(centerX + 7),
+                        static_cast<float>(centerY - 192), 208, 46};
+        Rectangle gd = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY - 104), 430, 44};
+        Rectangle tr = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY - 54), 430, 44};
+        Rectangle lb = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY - 4), 430, 44};
+        Rectangle fx = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY + 46), 430, 44};
+        Rectangle rs = {static_cast<float>(centerX - 215),
+                        static_cast<float>(centerY + 114), 430, 44};
+        Rectangle back = {static_cast<float>(centerX - 215),
+                          static_cast<float>(centerY + 166), 430, 44};
         BeginDrawing();
         ClearBackground(Theme::background);
         Theme::gothicBackdrop();
-        DrawRectangleRounded({static_cast<float>(centerX - 190), static_cast<float>(centerY - 255),
-                              380, 405}, 0.025f, 8, Fade(Theme::panel, 0.62f));
-        DrawRectangleRoundedLinesEx({static_cast<float>(centerX - 190), static_cast<float>(centerY - 255),
-                                     380, 405}, 0.025f, 8, 1.0f, Fade(Theme::border, 0.55f));
-        Theme::eyeMark(centerX + 153, centerY - 220, 12.0f, Fade(Theme::accent, 0.65f));
-        Theme::drawText("НАСТРОЙКИ",
-                        centerX - 160, centerY - 230, 30, Theme::text);
-        Theme::drawText("ЕДИНИЦЫ СКОРОСТИ",
-                        centerX - 160, centerY - 177, 17, Theme::muted);
-        Theme::drawText("СЕТКА ПРОСТРАНСТВА",
-                        centerX - 160, centerY - 20, 17, Theme::muted);
-        Theme::button(metersPerSecond, !ViewSettings::kilometersPerHour(), true);
-        Theme::button(kilometersPerHour, ViewSettings::kilometersPerHour(), true);
-        Theme::button(grid2D, ViewSettings::grid2D(), true);
+        DrawRectangleRounded({static_cast<float>(centerX - 240),
+                              static_cast<float>(centerY - 285), 480, 570},
+                             0.025f, 6, Fade(Theme::panel, 0.97f));
+        DrawRectangleRoundedLinesEx({static_cast<float>(centerX - 240),
+                                     static_cast<float>(centerY - 285), 480, 570},
+                                    0.025f, 6, 1, Theme::border);
+        Theme::drawText("НАСТРОЙКИ", centerX - 215, centerY - 257, 29, Theme::text);
+        Theme::drawText("ЕДИНИЦЫ СКОРОСТИ", centerX - 215, centerY - 220, 14, Theme::muted);
+        Theme::drawText("ОТОБРАЖЕНИЕ СЦЕНЫ", centerX - 215, centerY - 132, 14, Theme::muted);
+        Theme::button(ms, !ViewSettings::kilometersPerHour(), true);
+        Theme::button(kh, ViewSettings::kilometersPerHour(), true);
+        Theme::button(gd, ViewSettings::grid2D(), true);
+        Theme::button(tr, ViewSettings::trails(), true);
+        Theme::button(lb, ViewSettings::labels(), true);
+        Theme::button(fx, ViewSettings::effects(), true);
+        Theme::button(rs, false, true);
         Theme::button(back, false, true);
-        Theme::centeredText("МЕТРЫ В СЕКУНДУ (м/с)", metersPerSecond, 19, Theme::text);
-        Theme::centeredText("КИЛОМЕТРЫ В ЧАС (км/ч)", kilometersPerHour, 19, Theme::text);
-        Theme::centeredText(ViewSettings::grid2D() ? "СЕТКА 2D: ВКЛ" : "СЕТКА 2D: ВЫКЛ",
-                            grid2D, 19, Theme::text);
-        Theme::centeredText("НАЗАД", back, 20, Theme::text);
+        Theme::centeredText("МЕТРЫ В СЕКУНДУ", ms, 15, Theme::text);
+        Theme::centeredText("КИЛОМЕТРЫ В ЧАС", kh, 15, Theme::text);
+        Theme::centeredText(ViewSettings::grid2D() ? "СЕТКА: ВКЛ" : "СЕТКА: ВЫКЛ", gd, 17, Theme::text);
+        Theme::centeredText(ViewSettings::trails() ? "ТРАЕКТОРИИ: ВКЛ" : "ТРАЕКТОРИИ: ВЫКЛ", tr, 17, Theme::text);
+        Theme::centeredText(ViewSettings::labels() ? "ПОДПИСИ ТЕЛ: ВКЛ" : "ПОДПИСИ ТЕЛ: ВЫКЛ", lb, 17, Theme::text);
+        Theme::centeredText(ViewSettings::effects() ? "СВЕЧЕНИЕ: ВКЛ" : "СВЕЧЕНИЕ: ВЫКЛ", fx, 17, Theme::text);
+        Theme::centeredText("СБРОСИТЬ НАСТРОЙКИ", rs, 17, Theme::muted);
+        Theme::centeredText("НАЗАД", back, 17, Theme::text);
+        Theme::drawText("ESC — вернуться в меню", centerX - 215,
+                        centerY + 243, 14, Theme::muted);
         EndDrawing();
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             Vector2 mouse = GetMousePosition();
-            if (CheckCollisionPointRec(mouse, metersPerSecond)) ViewSettings::kilometersPerHour() = false;
-            if (CheckCollisionPointRec(mouse, kilometersPerHour)) ViewSettings::kilometersPerHour() = true;
-            if (CheckCollisionPointRec(mouse, grid2D)) ViewSettings::grid2D() = !ViewSettings::grid2D();
+            if (CheckCollisionPointRec(mouse, ms)) ViewSettings::kilometersPerHour() = false;
+            if (CheckCollisionPointRec(mouse, kh)) ViewSettings::kilometersPerHour() = true;
+            if (CheckCollisionPointRec(mouse, gd)) ViewSettings::grid2D() = !ViewSettings::grid2D();
+            if (CheckCollisionPointRec(mouse, tr)) ViewSettings::trails() = !ViewSettings::trails();
+            if (CheckCollisionPointRec(mouse, lb)) ViewSettings::labels() = !ViewSettings::labels();
+            if (CheckCollisionPointRec(mouse, fx)) ViewSettings::effects() = !ViewSettings::effects();
+            if (CheckCollisionPointRec(mouse, rs)) ViewSettings::reset();
             if (CheckCollisionPointRec(mouse, back)) return;
         }
         if (IsKeyPressed(KEY_ESCAPE)) return;

@@ -6,17 +6,17 @@
 
 // Общие цвета и элементы оформления меню и экрана симуляции.
 namespace Theme {
-    const Color background = {3, 3, 4, 255};
-    const Color panel = {12, 11, 12, 255};
-    const Color panelAlt = {22, 18, 19, 255};
-    const Color border = {52, 34, 37, 255};
-    const Color muted = {145, 135, 137, 255};
-    const Color text = {232, 226, 226, 255};
-    const Color secondary = {73, 13, 23, 255};
-    const Color accent = {157, 31, 45, 255};
-    const Color active = {208, 54, 64, 255};
-    const Color grid = {34, 29, 30, 255};
-    const Color trail = {103, 50, 56, 155};
+    const Color background = {5, 5, 7, 255};
+    const Color panel = {14, 14, 17, 255};
+    const Color panelAlt = {24, 23, 27, 255};
+    const Color border = {61, 52, 56, 255};
+    const Color muted = {165, 157, 161, 255};
+    const Color text = {239, 236, 237, 255};
+    const Color secondary = {66, 27, 36, 255};
+    const Color accent = {151, 54, 66, 255};
+    const Color active = {220, 87, 97, 255};
+    const Color grid = {39, 38, 42, 255};
+    const Color trail = {130, 77, 87, 150};
 
     inline Font& uiFont() {
         static Font font = {};
@@ -25,12 +25,20 @@ namespace Theme {
 
     inline void loadFont() {
         if (uiFont().texture.id != 0) return;
-        int codepoints[351];
+        int codepoints[357];
         int count = 0;
         for (int c = 32; c <= 126; ++c) codepoints[count++] = c;
         for (int c = 0x400; c <= 0x4FF; ++c) codepoints[count++] = c;
-        std::string path = std::string(GetApplicationDirectory()) + "assets/fonts/DejaVuSans.ttf";
-        if (!FileExists(path.c_str())) path = "assets/fonts/DejaVuSans.ttf";
+        codepoints[count++] = 0x00B7; // ·
+        codepoints[count++] = 0x00D7; // ×
+        codepoints[count++] = 0x2013; // –
+        codepoints[count++] = 0x2014; // —
+        codepoints[count++] = 0x2026; // …
+        codepoints[count++] = 0x2212; // −
+        std::string path = "C:/Windows/Fonts/arial.ttf";
+        if (!FileExists(path.c_str())) path = "C:/Windows/Fonts/segoeui.ttf";
+        if (!FileExists(path.c_str())) path = "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf";
+        if (!FileExists(path.c_str())) path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
         if (FileExists(path.c_str())) {
             uiFont() = LoadFontEx(path.c_str(), 36, codepoints, count);
             if (uiFont().texture.id != 0) SetTextureFilter(uiFont().texture, TEXTURE_FILTER_BILINEAR);
@@ -59,9 +67,8 @@ namespace Theme {
     }
 
     inline void surface(int x, int y, int width, int height) {
-        DrawRectangleGradientV(x, y, width, height,
-                               {21, 17, 18, 255}, panel);
-        DrawLine(x + 1, y + 1, x + width - 2, y + 1, Fade(accent, 0.09f));
+        DrawRectangle(x, y, width, height, panel);
+        DrawLine(x + 1, y + 1, x + width - 2, y + 1, Fade(text, 0.055f));
     }
 
     inline void button(Rectangle bounds, bool selected, bool enabled) {
@@ -69,16 +76,16 @@ namespace Theme {
         bool pressed = hovered && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
         Color fill = panelAlt;
         Color line = border;
-        if (selected) { fill = {36, 16, 20, 255}; line = accent; }
-        if (hovered) { fill = {39, 20, 23, 255}; line = accent; }
-        if (pressed) { fill = {49, 19, 24, 255}; line = active; }
+        if (selected) { fill = {43, 26, 33, 255}; line = accent; }
+        if (hovered) { fill = {36, 31, 36, 255}; line = active; }
+        if (pressed) { fill = {56, 33, 39, 255}; line = active; }
         if (!enabled) { fill = panel; line = grid; }
         if (selected || hovered) {
-            float pulse = 0.035f + 0.018f * (0.5f + 0.5f * sinf(static_cast<float>(GetTime()) * 2.0f));
-            DrawRectangleRounded({bounds.x - 3, bounds.y - 3, bounds.width + 6, bounds.height + 6}, 0.18f, 8, Fade(accent, pulse));
+            float pulse = 0.05f + 0.015f * (0.5f + 0.5f * sinf(static_cast<float>(GetTime()) * 2.0f));
+            DrawRectangleRounded({bounds.x - 2, bounds.y - 2, bounds.width + 4, bounds.height + 4}, 0.12f, 6, Fade(accent, pulse));
         }
-        DrawRectangleRounded(bounds, 0.18f, 8, fill);
-        DrawRectangleRoundedLinesEx(bounds, 0.18f, 8, 1.0f, line);
+        DrawRectangleRounded(bounds, 0.12f, 6, fill);
+        DrawRectangleRoundedLinesEx(bounds, 0.12f, 6, 1.0f, line);
         DrawLineEx({bounds.x + 12, bounds.y + 2},
                    {bounds.x + bounds.width - 12, bounds.y + 2}, 1.0f,
                    Fade(active, enabled ? 0.11f : 0.05f));
@@ -86,9 +93,15 @@ namespace Theme {
     }
 
     inline void centeredText(const char* label, Rectangle bounds, int size, Color col) {
+        while (size > 11 && textWidth(label, size) > bounds.width - 20) --size;
         int width = textWidth(label, size);
         drawText(label, static_cast<int>(bounds.x + (bounds.width - width) / 2),
                  static_cast<int>(bounds.y + (bounds.height - size) / 2), size, col);
+    }
+
+    inline void fitText(const char* label, Rectangle bounds, int size, Color col) {
+        while (size > 11 && textWidth(label, size) > bounds.width) --size;
+        drawText(label, static_cast<int>(bounds.x), static_cast<int>(bounds.y), size, col);
     }
 
     inline void eyeMark(int x, int y, float size, Color col) {
@@ -104,7 +117,7 @@ namespace Theme {
         int width = GetScreenWidth();
         int height = GetScreenHeight();
         DrawRectangleGradientV(0, 0, width, height,
-                               {14, 12, 13, 255}, background);
+                               {13, 13, 16, 255}, background);
         Color stone = {139, 119, 122, 255};
         for (int side = 0; side < 2; ++side) {
             float center = side == 0 ? width * 0.12f : width * 0.88f;
