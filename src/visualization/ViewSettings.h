@@ -11,4 +11,27 @@ namespace ViewSettings {
         return enabled;
     }
 
+    inline bool& trails() {
+        static bool enabled = true;
+        return enabled;
+    }
+
+    inline bool& labels() {
+        static bool enabled = true;
+        return enabled;
+    }
+
+    inline bool& effects() {
+        static bool enabled = true;
+        return enabled;
+    }
+
+    inline void reset() {
+        kilometersPerHour() = false;
+        grid2D() = true;
+        trails() = true;
+        labels() = true;
+        effects() = true;
+    }
+
 }

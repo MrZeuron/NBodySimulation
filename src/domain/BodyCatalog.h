@@ -15,6 +15,7 @@ int bodyTypeCount();
 const BodyOption& bodyOption(int k);
 int bodyCountInGroup(int g);
 int bodyTypeInGroup(int g, int sl);
+int bodyTypeOf(const CelestialBody& b);
 std::unique_ptr<CelestialBody> createBody(int k, const VectorND& p);
 std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,
                                            const CelestialBody& second);

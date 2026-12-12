@@ -17,6 +17,8 @@ public:
     Renderer();
     void setScale(double scale);
     double scale() const;
+    void resetCamera();
+    void focusScene(const Simulation& sim);
     void moveCamera(double fw, double rt, double s, double sm = 1.0);
     VectorND velocityFromDrag(int startX, int startY, int endX, int endY) const;
     void clearTrails();
@@ -29,6 +31,7 @@ public:
     int integratorAt(int x, int y) const;
     bool exitButtonAt(int x, int y) const;
     bool menuButtonAt(int x, int y) const;
+    bool saveButtonAt(int x, int y) const;
     bool pauseButtonAt(int x, int y) const;
     bool resetButtonAt(int x, int y) const;
     bool massFieldAt(int x, int y) const;
@@ -43,7 +46,8 @@ public:
               const char* mi = "", bool isMi = false,
               const std::vector<VectorND>* launchVelocities = nullptr,
               double timeScale = 1.0,
-              const IntegrationReadout* readout = nullptr) const;
+              const IntegrationReadout* readout = nullptr,
+              const char* sceneName = nullptr) const;
 
 private:
     static const int PANEL_W = 370;

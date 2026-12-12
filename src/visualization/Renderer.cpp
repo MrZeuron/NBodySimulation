@@ -51,6 +51,31 @@ double Renderer::scale() const {
     return sc;
 }
 
+void Renderer::resetCamera() {
+    sc = 1.0;
+    c2 = {0, 0};
+}
+
+void Renderer::focusScene(const Simulation& sim) {
+    if (sim.bodyCount() == 0) { resetCamera(); return; }
+    double minX = sim.body(0).position()[0];
+    double maxX = minX;
+    double minY = sim.body(0).position()[1];
+    double maxY = minY;
+    for (std::size_t ix = 1; ix < sim.bodyCount(); ++ix) {
+        const VectorND& p = sim.body(ix).position();
+        minX = std::min(minX, p[0]); maxX = std::max(maxX, p[0]);
+        minY = std::min(minY, p[1]); maxY = std::max(maxY, p[1]);
+    }
+    c2 = {static_cast<float>((minX + maxX) / 2.0),
+          static_cast<float>((minY + maxY) / 2.0)};
+    double sceneWidth = GetScreenWidth() - GROUP_W - PANEL_W;
+    double sceneHeight = GetScreenHeight() - TOP_H - PALETTE_H;
+    double widthScale = sceneWidth / (22.0 * std::max(12.0, (maxX - minX) * 1.35));
+    double heightScale = sceneHeight / (22.0 * std::max(9.0, (maxY - minY) * 1.35));
+    sc = std::clamp(std::min(widthScale, heightScale), 0.1, 5.0);
+}
+
 void Renderer::moveCamera(double fw, double rt, double s, double sm) {
     if (s <= 0 || !std::isfinite(s)) return;
     if (s > 0.1) s = 0.1;
@@ -213,6 +238,11 @@ bool Renderer::menuButtonAt(int x, int y) const {
            y >= 12 && y < 51;
 }
 
+bool Renderer::saveButtonAt(int x, int y) const {
+    return x >= GetScreenWidth() - 370 && x < GetScreenWidth() - 240 &&
+           y >= 12 && y < 51;
+}
+
 bool Renderer::pauseButtonAt(int x, int y) const {
     return x >= 10 && x < GROUP_W - 10 &&
            y >= GetScreenHeight() - PALETTE_H + 40 &&
@@ -287,6 +317,7 @@ void Renderer::drawBackground() const {
 }
 
 void Renderer::drawTrails() const {
+    if (!ViewSettings::trails()) return;
     for (std::size_t i = 0; i < tr.size(); ++i) {
         for (std::size_t j = 1; j < tr[i].size(); ++j) {
             DrawLineEx({static_cast<float>(tr[i][j - 1][0]),
@@ -308,17 +339,31 @@ void Renderer::drawBodies(const Simulation& sim) const {
         if (r < minimum) r = minimum;
             Vector2 p = {static_cast<float>(b.position()[0]),
                                 static_cast<float>(b.position()[1])};
-            if (appearance.gl > 0.0) {
+            if (ViewSettings::effects() && appearance.gl > 0.0) {
                 DrawCircleV(p, r * 1.9f, Fade(col, 0.05f));
                 DrawCircleV(p, r * 1.45f, Fade(col, 0.12f));
             }
-            DrawCircleV(p, r, col);
-            DrawCircleV({p.x + r * 0.16f, p.y + r * 0.16f},
-                        r * 0.78f, Fade(BLACK, 0.18f));
-            DrawCircleV({p.x - r * 0.28f, p.y - r * 0.3f},
-                        r * 0.36f, Fade(WHITE, 0.30f));
+            if (appearance.surface == SurfaceStyle::Irregular) {
+                DrawPoly(p, 7, r, 12.0f, col);
+                DrawPolyLinesEx(p, 7, r, 12.0f, 0.06f * r, Fade(WHITE, 0.18f));
+            } else {
+                DrawCircleV(p, r, col);
+            }
+            if (appearance.surface != SurfaceStyle::Dark &&
+                appearance.surface != SurfaceStyle::Irregular) {
+                DrawCircleV({p.x + r * 0.16f, p.y + r * 0.16f},
+                            r * 0.78f, Fade(BLACK, 0.18f));
+                DrawCircleV({p.x - r * 0.28f, p.y - r * 0.3f},
+                            r * 0.36f, Fade(WHITE, 0.25f));
+            }
             if (appearance.surface == SurfaceStyle::Dark) {
-                DrawCircleLinesV(p, r * 1.12f, {205, 59, 55, 255});
+                DrawCircleV(p, r * 0.70f, Theme::background);
+                DrawCircleLinesV(p, r * 1.12f, Theme::accent);
+            } else if (appearance.surface == SurfaceStyle::Rocky) {
+                DrawCircleV({p.x + r * 0.35f, p.y - r * 0.10f},
+                            r * 0.16f, Fade(BLACK, 0.26f));
+                DrawCircleV({p.x - r * 0.32f, p.y + r * 0.27f},
+                            r * 0.11f, Fade(WHITE, 0.18f));
             } else if (appearance.surface == SurfaceStyle::Banded) {
                 DrawLineEx({p.x - r * 0.85f, p.y - r * 0.1f},
                            {p.x + r * 0.85f, p.y - r * 0.1f},
@@ -336,6 +381,7 @@ void Renderer::drawBodies(const Simulation& sim) const {
 }
 
 void Renderer::drawBodyLabels(const Simulation& sim) const {
+    if (!ViewSettings::labels()) return;
     for (std::size_t i = 0; i < sim.bodyCount(); ++i) {
         const CelestialBody& b = sim.body(i);
         Vector2 p;
@@ -412,8 +458,9 @@ void Renderer::drawGroups(int k1, bool isObs) const {
     int bottom = GetScreenHeight() - PALETTE_H;
     Theme::surface(0, TOP_H, GROUP_W, bottom - TOP_H);
     DrawLine(GROUP_W - 1, TOP_H, GROUP_W - 1, bottom, Theme::border);
-    Theme::eyeMark(GROUP_W - 28, TOP_H + 25, 10.0f, Theme::accent);
-    Theme::drawText("НЕБЕСНЫЕ ТЕЛА", 16, TOP_H + 16, 14, Theme::muted);
+    Theme::eyeMark(GROUP_W - 26, TOP_H + 25, 9.0f, Theme::accent);
+    Theme::drawText("КАТАЛОГ ТЕЛ", 16, TOP_H + 16, 14, Theme::text);
+    DrawLine(10, TOP_H + 42, GROUP_W - 10, TOP_H + 42, Theme::border);
     BeginScissorMode(0, TOP_H + 42, GROUP_W, bottom - TOP_H - 42);
     int top = TOP_H + 48 - cs;
     for (int g = 0; g < bodyGroupCount(); ++g) {
@@ -422,7 +469,7 @@ void Renderer::drawGroups(int k1, bool isObs) const {
             Theme::button(bounds, eg[g] && !isObs, !isObs);
             int size = 14;
             while (size > 11 && Theme::textWidth(bodyGroupName(g), size) > GROUP_W - 48) --size;
-            Theme::drawText(eg[g] ? "-" : "+", 18, top + 8, 18, Theme::accent);
+            Theme::drawText(eg[g] ? "−" : "+", 18, top + 8, 18, Theme::active);
             Theme::drawText(bodyGroupName(g), 37, top + (38 - size) / 2, size, Theme::text);
         }
         top += 44;
@@ -470,8 +517,10 @@ void Renderer::drawControls(double timeScale, const char* mn,
     int thumbX = left + static_cast<int>((rt - left) * fraction);
     DrawLineEx({static_cast<float>(left), static_cast<float>(railY)},
                {static_cast<float>(thumbX), static_cast<float>(railY)}, 5.0f, Theme::accent);
-    DrawCircle(thumbX, railY, 11, isObs ? Theme::muted : Theme::active);
-    DrawCircleLines(thumbX, railY, 13, Fade(Theme::active, 0.35f));
+    DrawCircle(thumbX, railY, 10, isObs ? Theme::muted : Theme::text);
+    DrawCircleLines(thumbX, railY, 12, Theme::accent);
+    Theme::drawText("0,1×", left - 12, top + 72, 12, Theme::muted);
+    Theme::drawText("4×", rt - 12, top + 72, 12, Theme::muted);
     int width = sceneWidth - GROUP_W - 32;
     int count = 3;
     int cell = (width - (count - 1) * 8) / count;
@@ -483,7 +532,7 @@ void Renderer::drawControls(double timeScale, const char* mn,
         Theme::button(button, std::string(mn) == names[ix], !isObs);
         Theme::centeredText(labels[ix], button, 15, Theme::text);
     }
-    Theme::drawText(isObs ? "ПКМ: редактор" : "ЛКМ: запуск тела  |  ПКМ: наблюдатель",
+    Theme::drawText(isObs ? "ПКМ: редактор" : "ЛКМ: разместить тело  ·  ПКМ: наблюдатель",
                     GROUP_W + 16, top + 132, 13, Theme::muted);
 }
 
@@ -495,33 +544,50 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
     int x = left + 18;
     Theme::surface(left, TOP_H, PANEL_W, GetScreenHeight() - TOP_H);
     DrawLine(left, TOP_H, left, GetScreenHeight(), Theme::border);
-    Theme::drawText("СВОЙСТВА ОБЪЕКТА", x, TOP_H + 18, 19, Theme::text);
+    Theme::drawText("СВОЙСТВА ТЕЛА", x, TOP_H + 18, 18, Theme::text);
+    DrawLine(x, TOP_H + 51, GetScreenWidth() - 18, TOP_H + 51, Theme::border);
     if (bi < 0 || static_cast<std::size_t>(bi) >= sim.bodyCount()) {
-        Theme::drawText(isObs ? "Наблюдайте за телами" : "Выберите тело на сцене",
-                        x, TOP_H + 75, 17, Theme::muted);
-        if (!isObs) {
-            Theme::drawText("Нажмите на планету или звезду",
-                            x, TOP_H + 106, 15, Theme::muted);
-        }
-        Theme::drawText(TextFormat("%s: %i", "Тел",
-                                   static_cast<int>(sim.bodyCount())),
-                        x, TOP_H + 157, 17, Theme::accent);
+        Rectangle hint = {static_cast<float>(x), static_cast<float>(TOP_H + 70),
+                          static_cast<float>(PANEL_W - 36), 112};
+        DrawRectangleRounded(hint, 0.06f, 6, Theme::panelAlt);
+        DrawRectangleRoundedLinesEx(hint, 0.06f, 6, 1, Theme::border);
+        Theme::centeredText("ТЕЛО НЕ ВЫБРАНО", {hint.x + 10, hint.y + 21, hint.width - 20, 26},
+                            17, Theme::text);
+        Theme::centeredText(isObs ? "ПКМ — вернуться к редактированию" :
+                            "Нажмите на тело на сцене",
+                            {hint.x + 10, hint.y + 65, hint.width - 20, 24},
+                            15, Theme::muted);
+        Theme::drawText("В ПРОСТРАНСТВЕ", x, TOP_H + 219, 14, Theme::muted);
+        Theme::drawText(TextFormat("%i тел", static_cast<int>(sim.bodyCount())),
+                        x, TOP_H + 246, 21, Theme::text);
+        DrawLine(x, TOP_H + 292, GetScreenWidth() - 18, TOP_H + 292, Theme::border);
+        Theme::drawText("УПРАВЛЕНИЕ", x, TOP_H + 314, 14, Theme::accent);
+        Theme::drawText("ЛКМ  выбор и размещение", x, TOP_H + 346, 15, Theme::muted);
+        Theme::drawText("ПКМ  режим наблюдателя", x, TOP_H + 374, 15, Theme::muted);
+        Theme::drawText("WASD  перемещение камеры", x, TOP_H + 402, 15, Theme::muted);
+        Theme::drawText("HOME  вернуть камеру", x, TOP_H + 430, 15, Theme::muted);
         return;
     }
     const CelestialBody& b = sim.body(bi);
     Color col = toColor(b.appearance().col);
     DrawCircle(x + 16, TOP_H + 67, 16, col);
-    Theme::drawText(bodyDisplayName(b), x + 44, TOP_H + 56, 19, Theme::text);
-    Theme::drawText(TextFormat("Тело %i", bi + 1), x, TOP_H + 94,
-                    15, Theme::muted);
+    Theme::fitText(b.name().empty() ? bodyDisplayName(b) : b.name().c_str(),
+                   {static_cast<float>(x + 44), static_cast<float>(TOP_H + 56),
+                    static_cast<float>(PANEL_W - 80), 26}, 19, Theme::text);
+    Theme::fitText((std::string("Тело ") + std::to_string(bi + 1) + " · " + bodyDisplayName(b)).c_str(),
+                   {static_cast<float>(x), static_cast<float>(TOP_H + 94),
+                    static_cast<float>(PANEL_W - 36), 22}, 15, Theme::muted);
     std::string m = "Масса: " +
                        readableNumber(b.mass() * DisplayUnits::tonnesPerMassUnit) + " т";
-    Theme::drawText(m.c_str(),
-                    x, TOP_H + 120, 17, Theme::text);
+    Theme::fitText(m.c_str(),
+                   {static_cast<float>(x), static_cast<float>(TOP_H + 120),
+                    static_cast<float>(PANEL_W - 36), 25}, 17, Theme::text);
     std::string speed = "Скорость: " +
                         readableNumber(DisplayUnits::speedValue(b.velocity().norm(), ViewSettings::kilometersPerHour())) +
                         " " + (ViewSettings::kilometersPerHour() ? "км/ч" : "м/с");
-    Theme::drawText(speed.c_str(), x, TOP_H + 148, 16, Theme::muted);
+    Theme::fitText(speed.c_str(),
+                   {static_cast<float>(x), static_cast<float>(TOP_H + 148),
+                    static_cast<float>(PANEL_W - 36), 24}, 16, Theme::muted);
     if (isObs) {
         Theme::drawText("ТОЛЬКО ПРОСМОТР", x, TOP_H + 197, 15, Theme::accent);
     } else {
@@ -529,8 +595,8 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
                         TOP_H + 177, 14, Theme::accent);
         Rectangle field = {static_cast<float>(x), static_cast<float>(TOP_H + 197),
                            static_cast<float>(PANEL_W - 36), 36};
-        DrawRectangleRounded(field, 0.18f, 8, Theme::panelAlt);
-        DrawRectangleRoundedLinesEx(field, 0.18f, 8, 1,
+        DrawRectangleRounded(field, 0.10f, 6, Theme::panelAlt);
+        DrawRectangleRoundedLinesEx(field, 0.10f, 6, 1,
                                     isMi ? Theme::active : Theme::border);
         BeginScissorMode(x + 10, TOP_H + 200, PANEL_W - 56, 30);
         Theme::drawText(mi[0] == '\0' ? "Например: 1,5 млн" : mi,
@@ -545,8 +611,9 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
         Theme::centeredText("УДАЛИТЬ", remove, 15, Theme::text);
     }
     std::string r = "Радиус на сцене: " + readableNumber(b.appearance().r);
-    Theme::drawText(r.c_str(),
-                    x, TOP_H + 286, 14, Theme::muted);
+    Theme::fitText(r.c_str(),
+                   {static_cast<float>(x), static_cast<float>(TOP_H + 286),
+                    static_cast<float>(PANEL_W - 36), 22}, 14, Theme::muted);
     DrawLine(x, TOP_H + 315, GetScreenWidth() - 18, TOP_H + 315, Theme::border);
     Theme::drawText("ПОЛОЖЕНИЕ, ед. сцены", x, TOP_H + 326,
                     14, Theme::accent);
@@ -577,9 +644,15 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
         std::string a = "Ускорение: " +
             readableNumber(DisplayUnits::speedValue(readout->a, ViewSettings::kilometersPerHour())) +
             (ViewSettings::kilometersPerHour() ? " км/ч" : " м/с") + " / ед.";
-        Theme::drawText(moved.c_str(), x, changeY + 28, 15, Theme::text);
-        Theme::drawText(delta.c_str(), x, changeY + 51, 15, Theme::text);
-        Theme::drawText(a.c_str(), x, changeY + 74, 15, Theme::text);
+        Theme::fitText(moved.c_str(),
+                       {static_cast<float>(x), static_cast<float>(changeY + 28),
+                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
+        Theme::fitText(delta.c_str(),
+                       {static_cast<float>(x), static_cast<float>(changeY + 51),
+                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
+        Theme::fitText(a.c_str(),
+                       {static_cast<float>(x), static_cast<float>(changeY + 74),
+                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
     } else {
         Theme::drawText("ИЗМЕНЕНИЯ ПАРАМЕТРОВ", x, changeY + 4, 14, Theme::accent);
         Theme::drawText("Ожидание расчёта...", x, changeY + 28, 15, Theme::muted);
@@ -607,21 +680,25 @@ void Renderer::drawInfo(const Simulation& sim, const char* mn,
     int width = GetScreenWidth();
     Theme::surface(0, 0, width, TOP_H);
     DrawLine(0, TOP_H - 1, width, TOP_H - 1, Theme::border);
-    std::string status = std::to_string(sim.dimension()) + "D   ВРЕМЯ " +
-                         readableNumber(sim.time()) + " ед.   ЭНЕРГИЯ " +
-                         readableNumber(sim.totalEnergy()) + " усл. ед.   " +
-                         mn + "   " + (isPause ? "ПАУЗА" : "РАБОТАЕТ") +
-                         (isObs ? "   НАБЛЮДАТЕЛЬ" : "   РЕДАКТОР");
-    BeginScissorMode(0, 0, width - 245, TOP_H);
-    Theme::drawText(status.c_str(), 16, 10, 18, Theme::text);
-    Theme::drawText(isObs ? "ПКМ или Esc: вернуться в редактор" :
-                    "P пауза | R сброс | 1 Эйлер | 2 Рунге-Кутта | 3 Верле",
-             16, 37, 14, Theme::muted);
+    std::string status = "2D  ·  ТЕЛ " + std::to_string(sim.bodyCount()) +
+                         "  ·  ВРЕМЯ " + readableNumber(sim.time()) +
+                         "  ·  ЭНЕРГИЯ " + readableNumber(sim.totalEnergy()) +
+                         "  ·  " + mn + "  ·  " +
+                         (isPause ? "ПАУЗА" : "РАБОТАЕТ");
+    BeginScissorMode(0, 0, width - 385, TOP_H);
+    Theme::fitText(status.c_str(), {16, 9, static_cast<float>(width - 417), 24},
+                   17, Theme::text);
+    Theme::fitText(isObs ? "НАБЛЮДАТЕЛЬ  ·  ПКМ или Esc — редактор  ·  HOME — центр камеры" :
+                    "РЕДАКТОР  ·  P пауза  ·  R сброс  ·  G сетка  ·  T траектории  ·  L подписи  ·  HOME камера",
+                   {16, 37, static_cast<float>(width - 417), 20}, 13, Theme::muted);
     EndScissorMode();
+    Rectangle saveButton = {static_cast<float>(width - 370), 12, 130, 39};
     Rectangle menuButton = {static_cast<float>(width - 230), 12, 108, 39};
     Rectangle exitButton = {static_cast<float>(width - 112), 12, 100, 39};
+    Theme::button(saveButton, false, true);
     Theme::button(menuButton, false, true);
     Theme::button(exitButton, false, true);
+    Theme::centeredText("СОХРАНИТЬ", saveButton, 15, Theme::text);
     Theme::centeredText("МЕНЮ", menuButton, 17, Theme::text);
     Theme::centeredText("ВЫХОД", exitButton, 17, Theme::text);
     if (message != nullptr && message[0] != '\0') {
@@ -635,33 +712,38 @@ void Renderer::draw(const Simulation& sim, const char* mn,
                     const VectorND* pendingPosition, Vector2 dragEnd,
                     int bi, const char* mi, bool isMi,
                     const std::vector<VectorND>* launchVelocities,
-                    double timeScale, const IntegrationReadout* readout) const {
+                    double timeScale, const IntegrationReadout* readout,
+                    const char* sceneName) const {
     BeginDrawing();
     ClearBackground(Theme::background);
     DrawRectangleGradientV(GROUP_W, TOP_H,
                            GetScreenWidth() - PANEL_W - GROUP_W,
                            GetScreenHeight() - TOP_H - PALETTE_H,
-                           {22, 7, 12, 255}, {4, 3, 5, 255});
+                           {11, 10, 13, 255}, Theme::background);
     int sceneWidth = GetScreenWidth() - PANEL_W - GROUP_W;
     int sceneHeight = GetScreenHeight() - TOP_H - PALETTE_H;
     BeginScissorMode(GROUP_W, TOP_H, sceneWidth, sceneHeight);
-    float gl = 0.88f + 0.12f * sinf(static_cast<float>(GetTime()) * 0.55f);
-    drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth / 4),
-                        static_cast<float>(TOP_H + sceneHeight / 3)},
-                       260, {105, 10, 25, static_cast<unsigned char>(42 * gl)}, {105, 10, 25, 0});
-    drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth * 3 / 4),
-                        static_cast<float>(TOP_H + sceneHeight * 2 / 3)},
-                       210, {67, 5, 15, static_cast<unsigned char>(32 * gl)}, {67, 5, 15, 0});
+    if (ViewSettings::effects()) {
+        float gl = 0.88f + 0.12f * sinf(static_cast<float>(GetTime()) * 0.55f);
+        drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth / 4),
+                            static_cast<float>(TOP_H + sceneHeight / 3)},
+                           230, {82, 20, 32, static_cast<unsigned char>(23 * gl)}, {82, 20, 32, 0});
+        drawCircleGradient({static_cast<float>(GROUP_W + sceneWidth * 3 / 4),
+                            static_cast<float>(TOP_H + sceneHeight * 2 / 3)},
+                           190, {66, 30, 40, static_cast<unsigned char>(18 * gl)}, {66, 30, 40, 0});
+    }
     for (int i = 0; i < 180; ++i) {
         int x = GROUP_W + ((i * 193 + 37) % sceneWidth);
         int y = TOP_H + ((i * 137 + 53 + i * i * 7) % sceneHeight);
         float size = (i % 17 == 0) ? 2.0f : 1.0f;
-        Color star = (i % 5 == 0) ? Color{255, 91, 104, 190}
-                                  : Color{215, 160, 164, 105};
+        Color star = (i % 5 == 0) ? Color{210, 141, 152, 155}
+                                  : Color{164, 162, 171, 90};
         DrawCircle(x, y, size, star);
-        if (i % 29 == 0) drawCircleGradient({static_cast<float>(x), static_cast<float>(y)},
-                                             9, Fade(star, 0.18f), Fade(star, 0));
-        if (i % 47 == 0) {
+        if (ViewSettings::effects() && i % 29 == 0) {
+            drawCircleGradient({static_cast<float>(x), static_cast<float>(y)},
+                               9, Fade(star, 0.18f), Fade(star, 0));
+        }
+        if (ViewSettings::effects() && i % 47 == 0) {
             DrawLine(x - 3, y, x + 3, y, Fade(Theme::accent, 0.34f));
             DrawLine(x, y - 3, x, y + 3, Fade(Theme::accent, 0.34f));
         }
@@ -672,6 +754,18 @@ void Renderer::draw(const Simulation& sim, const char* mn,
     drawBodies(sim);
     EndMode2D();
     drawBodyLabels(sim);
+    if (sim.bodyCount() == 0) {
+        Rectangle hint = {static_cast<float>(GROUP_W + sceneWidth / 2 - 200),
+                          static_cast<float>(TOP_H + sceneHeight / 2 - 72), 400, 144};
+        DrawRectangleRounded(hint, 0.06f, 6, Fade(Theme::panel, 0.94f));
+        DrawRectangleRoundedLinesEx(hint, 0.06f, 6, 1, Theme::border);
+        Theme::centeredText("ПУСТОЕ ПРОСТРАНСТВО", {hint.x + 12, hint.y + 21, 376, 28},
+                            19, Theme::text);
+        Theme::centeredText("1  Выберите тип тела слева", {hint.x + 12, hint.y + 62, 376, 24},
+                            15, Theme::muted);
+        Theme::centeredText("2  Щёлкните на поле или потяните для запуска",
+                            {hint.x + 12, hint.y + 91, 376, 24}, 14, Theme::muted);
+    }
     if (isPause) drawLaunchVectors(sim, launchVelocities);
     if (bi >= 0 && static_cast<std::size_t>(bi) < sim.bodyCount()) {
         Vector2 screen;
@@ -697,5 +791,29 @@ void Renderer::draw(const Simulation& sim, const char* mn,
     drawControls(timeScale, mn, isObs);
     drawObjectPanel(sim, bi, mi, isMi, isObs, readout);
     drawInfo(sim, mn, isPause, isObs, message);
+    if (sceneName != nullptr) {
+        int cx = GetScreenWidth() / 2;
+        int cy = GetScreenHeight() / 2;
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(BLACK, 0.72f));
+        Rectangle box = {static_cast<float>(cx - 250), static_cast<float>(cy - 125), 500, 250};
+        DrawRectangleRounded(box, 0.04f, 6, Theme::panel);
+        DrawRectangleRoundedLinesEx(box, 0.04f, 6, 1, Theme::accent);
+        Theme::drawText("СОХРАНИТЬ ПРОЕКТ", cx - 220, cy - 96, 22, Theme::text);
+        Theme::drawText("Название сцены", cx - 220, cy - 50, 15, Theme::muted);
+        Rectangle field = {static_cast<float>(cx - 220), static_cast<float>(cy - 24), 440, 44};
+        DrawRectangleRounded(field, 0.08f, 6, Theme::panelAlt);
+        DrawRectangleRoundedLinesEx(field, 0.08f, 6, 1, Theme::border);
+        BeginScissorMode(cx - 210, cy - 19, 420, 35);
+        Theme::fitText(sceneName, {static_cast<float>(cx - 210),
+                                   static_cast<float>(cy - 12), 420, 26},
+                       18, Theme::text);
+        EndScissorMode();
+        Rectangle confirm = {static_cast<float>(cx - 220), static_cast<float>(cy + 48), 210, 48};
+        Rectangle cancel = {static_cast<float>(cx + 10), static_cast<float>(cy + 48), 210, 48};
+        Theme::button(confirm, false, true);
+        Theme::button(cancel, false, true);
+        Theme::centeredText("СОХРАНИТЬ", confirm, 16, Theme::text);
+        Theme::centeredText("ОТМЕНА", cancel, 16, Theme::text);
+    }
     EndDrawing();
 }

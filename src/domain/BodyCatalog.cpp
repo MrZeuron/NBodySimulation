@@ -116,7 +116,7 @@ std::unique_ptr<CelestialBody> createBody(int k, const VectorND& p) {
     }
 }
 
-static int kindOf(const CelestialBody& b) {
+int bodyTypeOf(const CelestialBody& b) {
     static const char* typeNames[] = {
         "RockyPlanet", "GasGiant", "IceGiant", "RedDwarf", "YellowDwarf",
         "RedGiant", "Supergiant", "Asteroid", "Comet", "Meteoroid",
@@ -143,7 +143,7 @@ std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,
     std::string secondType = second.typeName();
     const CelestialBody& larger = first.mass() >= second.mass() ? first : second;
     double largerMass = larger.mass();
-    int k = kindOf(larger);
+    int k = bodyTypeOf(larger);
     if (firstType == "BlackHole" || secondType == "BlackHole" || m >= 10.0) {
         k = 14;
     } else if (firstType == "NeutronStar" || firstType == "Pulsar" ||
@@ -151,8 +151,8 @@ std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,
                secondType == "Pulsar" || secondType == "Magnetar") {
         if (m >= 2.5) k = 14;
         else if (firstType == "NeutronStar" || firstType == "Pulsar" ||
-                 firstType == "Magnetar") k = kindOf(first);
-        else k = kindOf(second);
+                 firstType == "Magnetar") k = bodyTypeOf(first);
+        else k = bodyTypeOf(second);
     } else if (firstType == "WhiteDwarf" || secondType == "WhiteDwarf") {
         k = m >= 1.4 ? 11 : 10;
     } else if (m >= 3.0 && largerMass < 3.0) {

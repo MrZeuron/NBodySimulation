@@ -6,12 +6,14 @@
 #include "../physics/Gravity2D.h"
 #include "../domain/BodyCatalog.h"
 #include "../visualization/Renderer.h"
+#include "SceneLibrary.h"
 #include <string>
 #include <vector>
 
 class AppController {
 public:
     AppController();
+    explicit AppController(const SceneData& scene);
     void run(int frameLimit = 0);
     void handleKey(char key);
     void placeBody(int k, const VectorND& p);
@@ -51,6 +53,8 @@ private:
     VectorND v7;
     bool isRun;
     bool isExit;
+    bool isSaving = false;
+    std::string sceneName;
 
     void handleMouse();
     void handleMovement();
@@ -58,4 +62,6 @@ private:
     void applyMass();
     void toggleObserverMode();
     void refreshIntegrationReadout();
+    void handleSaveInput();
+    void saveScene();
 };

@@ -1,6 +1,7 @@
 #include "AppController.h"
 #include "../visualization/Theme.h"
 #include "../visualization/NumberFormat.h"
+#include "../visualization/ViewSettings.h"
 #include <raylib.h>
 #include <algorithm>
 #include <cmath>
@@ -18,6 +19,16 @@ AppController::AppController()
       isRun(true), isExit(false) {
     std::vector<const CelestialBody*> empty;
     sim = std::make_unique<Simulation>(empty, g2, ver, 0.02);
+}
+
+AppController::AppController(const SceneData& scene) : AppController() {
+    std::vector<std::unique_ptr<CelestialBody>> bodies = SceneLibrary::createBodies(scene);
+    std::vector<const CelestialBody*> refs;
+    for (const auto& b : bodies) refs.push_back(b.get());
+    sim = std::make_unique<Simulation>(refs, g2, ver, 0.02);
+    for (const auto& b : bodies) vLaunch.push_back(b->velocity());
+    ren.focusScene(*sim);
+    ren.record(*sim);
 }
 
 const Simulation& AppController::simulation() const {
@@ -95,6 +106,22 @@ void AppController::handleKey(char key) {
             ren.setScale(ren.scale() / 1.1);
         }
         break;
+    case 'g':
+    case 'G':
+        ViewSettings::grid2D() = !ViewSettings::grid2D();
+        break;
+    case 't':
+    case 'T':
+        ViewSettings::trails() = !ViewSettings::trails();
+        break;
+    case 'l':
+    case 'L':
+        ViewSettings::labels() = !ViewSettings::labels();
+        break;
+    case 'h':
+    case 'H':
+        ren.resetCamera();
+        break;
     case 'q':
     case 'Q':
         isExit = true;
@@ -154,9 +181,54 @@ void AppController::handleMassInput() {
     while (GetKeyPressed() != 0) {}
 }
 
+void AppController::saveScene() {
+    try {
+        SceneLibrary::save(SceneLibrary::snapshot(*sim, sceneName));
+        msg = "Проект сохранён в разделе «Сцены»";
+        isSaving = false;
+    } catch (const std::exception&) {
+        msg = "Не удалось сохранить проект";
+        isSaving = false;
+    }
+}
+
+void AppController::handleSaveInput() {
+    int ch = GetCharPressed();
+    while (ch != 0) {
+        if (ch >= 32 && ch != 127) {
+            int bytes = 0;
+            const char* letter = CodepointToUTF8(ch, &bytes);
+            if (sceneName.size() + bytes <= 80) sceneName.append(letter, bytes);
+        }
+        ch = GetCharPressed();
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !sceneName.empty()) {
+        do { sceneName.pop_back(); }
+        while (!sceneName.empty() &&
+               (static_cast<unsigned char>(sceneName.back()) & 0xC0) == 0x80);
+    }
+    if (IsKeyPressed(KEY_ESCAPE)) isSaving = false;
+    if ((IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) &&
+        !sceneName.empty()) saveScene();
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        int cx = GetScreenWidth() / 2;
+        int cy = GetScreenHeight() / 2;
+        Vector2 mouse = GetMousePosition();
+        if (CheckCollisionPointRec(mouse, {static_cast<float>(cx - 220),
+                                           static_cast<float>(cy + 48), 210, 48}) &&
+            !sceneName.empty()) saveScene();
+        else if (CheckCollisionPointRec(mouse, {static_cast<float>(cx + 10),
+                                                static_cast<float>(cy + 48), 210, 48})) {
+            isSaving = false;
+        }
+    }
+    while (GetKeyPressed() != 0) {}
+}
+
 void AppController::toggleObserverMode() {
     isObs = !isObs;
     isPlace = false;
+    dragTs = false;
     isMi = false;
     msg.clear();
 }
@@ -196,9 +268,31 @@ void AppController::handleMouse() {
         return;
     }
     Vector2 mouse = GetMousePosition();
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (ren.saveButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            sceneName = "Моя сцена";
+            try { sceneName += " " + std::to_string(SceneLibrary::savedFiles().size() + 1); }
+            catch (const std::exception&) {}
+            isSaving = true;
+            isPlace = false;
+            isMi = false;
+            return;
+        }
+        if (ren.exitButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            isExit = true;
+            isRun = false;
+            return;
+        }
+        if (ren.menuButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
+            isRun = false;
+            return;
+        }
+    }
     if (isObs) {
         float wheel = GetMouseWheelMove();
-        if (wheel != 0.0f) {
+        if (wheel != 0.0f && mouse.x >= 190 &&
+            mouse.x < GetScreenWidth() - 370 && mouse.y >= 64 &&
+            mouse.y < GetScreenHeight() - 150) {
             double next = ren.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
             if (next >= 0.1 && next <= 5.0) ren.setScale(next);
         }
@@ -228,15 +322,6 @@ void AppController::handleMouse() {
         int method = ren.integratorAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y));
         if (method >= 0) {
             handleKey(static_cast<char>('1' + method));
-            return;
-        }
-        if (ren.exitButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            isExit = true;
-            isRun = false;
-            return;
-        }
-        if (ren.menuButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
-            isRun = false;
             return;
         }
         if (ren.pauseButtonAt(static_cast<int>(mouse.x), static_cast<int>(mouse.y))) {
@@ -345,7 +430,8 @@ void AppController::handleMouse() {
     if (wheel != 0.0f) {
         if (mouse.x < 190 && mouse.y >= 64 && mouse.y < GetScreenHeight() - 150) {
             ren.scrollGroups(wheel);
-        } else {
+        } else if (mouse.x >= 190 && mouse.x < GetScreenWidth() - 370 &&
+                   mouse.y >= 64 && mouse.y < GetScreenHeight() - 150) {
             double next = ren.scale() * (wheel > 0.0f ? 1.1 : 1.0 / 1.1);
             if (next >= 0.1 && next <= 5.0) ren.setScale(next);
         }
@@ -353,6 +439,7 @@ void AppController::handleMouse() {
 }
 
 void AppController::handleMovement() {
+    if (isMi) return;
     double fw = 0.0;
     double rt = 0.0;
     if (IsKeyDown(KEY_W) || IsKeyDown(KEY_UP)) fw += 1.0;
@@ -383,13 +470,16 @@ void AppController::run(int frameLimit) {
         while (isRun && !WindowShouldClose() &&
                (frameLimit == 0 || frame < frameLimit)) {
             if (frameLimit == 0) {
-                if (isMi) handleMassInput();
+                bool modalFrame = isSaving;
+                if (isSaving) handleSaveInput();
+                else if (isMi) handleMassInput();
                 else {
                     int key = GetKeyPressed();
                     while (key != 0) {
                     if (isObs) {
                         if (key == KEY_ESCAPE) toggleObserverMode();
                         if (key == KEY_Q) handleKey('q');
+                        if (key == KEY_HOME || key == KEY_H) handleKey('h');
                         key = GetKeyPressed();
                         continue;
                     }
@@ -397,20 +487,29 @@ void AppController::run(int frameLimit) {
                     case KEY_P: handleKey(' '); break;
                     case KEY_SPACE: handleKey(' '); break;
                     case KEY_R: handleKey('r'); break;
+                    case KEY_G: handleKey('g'); break;
+                    case KEY_T: handleKey('t'); break;
+                    case KEY_L: handleKey('l'); break;
+                    case KEY_HOME: case KEY_H: handleKey('h'); break;
                     case KEY_ONE: handleKey('1'); break;
                     case KEY_TWO: handleKey('2'); break;
                     case KEY_THREE: handleKey('3'); break;
                     case KEY_EQUAL: case KEY_KP_ADD: handleKey('+'); break;
                     case KEY_MINUS: case KEY_KP_SUBTRACT: handleKey('-'); break;
                     case KEY_Q: handleKey('q'); break;
-                    case KEY_ESCAPE: handleKey(27); break;
+                    case KEY_ESCAPE:
+                        if (isPlace) { isPlace = false; msg.clear(); }
+                        else handleKey(27);
+                        break;
                     default: break;
                     }
                     key = GetKeyPressed();
                     }
                 }
-                handleMouse();
-                handleMovement();
+                if (!modalFrame && !isSaving) {
+                    handleMouse();
+                    handleMovement();
+                }
             }
             if (!isRun) break;
             refreshIntegrationReadout();
@@ -418,8 +517,9 @@ void AppController::run(int frameLimit) {
                            isObs, msg.c_str(),
                            isPlace ? &p0 : nullptr, GetMousePosition(),
                            bi, mi.c_str(), isMi,
-                           &vLaunch, ts, &ir);
-            if (!isPause && sim->bodyCount() > 0) {
+                           &vLaunch, ts, &ir,
+                           isSaving ? sceneName.c_str() : nullptr);
+            if (!isPause && !isSaving && sim->bodyCount() > 0) {
                 try {
                     sb += 5.0 * ts;
                     int steps = static_cast<int>(sb + 1e-9);
