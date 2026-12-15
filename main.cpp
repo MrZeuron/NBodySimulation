@@ -1,8 +1,10 @@
 #include "src/app/AppController.h"
+#include "src/app/WindowSetup.h"
 #include "src/visualization/Theme.h"
 #include "src/visualization/ViewSettings.h"
 #include <raylib.h>
 #include <cctype>
+#include <algorithm>
 #include <climits>
 #include <exception>
 #include <memory>
@@ -19,11 +21,16 @@ void showError(const char* message);
 
 int main(int argc, char* argv[]) {
     SetTraceLogLevel(LOG_NONE);
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_MAXIMIZED);
-    InitWindow(1600, 900, "Симулятор небесных тел");
-    if (!IsWindowReady()) return 1;
+    const WindowSize windowSize = WindowSetup::desktopSize();
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    InitWindow(windowSize.width, windowSize.height, "Симулятор небесных тел");
+    if (!IsWindowReady()) {
+        WindowSetup::showStartupError();
+        return 1;
+    }
     SetExitKey(KEY_NULL);
-    SetWindowMinSize(1280, 720);
+    SetWindowMinSize(std::min(960, windowSize.width),
+                     std::min(540, windowSize.height));
     Theme::loadFont();
     SetTargetFPS(30);
 
@@ -159,59 +166,88 @@ std::optional<SceneData> showSceneLibrary() {
     while (!WindowShouldClose()) {
         int cx = GetScreenWidth() / 2;
         int cy = GetScreenHeight() / 2;
-        Rectangle back = {static_cast<float>(cx - 280), static_cast<float>(cy + 248), 560, 44};
-        Rectangle prev = {static_cast<float>(cx - 280), static_cast<float>(cy + 190), 130, 42};
-        Rectangle next = {static_cast<float>(cx + 150), static_cast<float>(cy + 190), 130, 42};
+        bool compact = GetScreenHeight() < 660;
+        int boxHeight = compact ? std::min(500, GetScreenHeight() - 24) : 640;
+        int top = compact ? (GetScreenHeight() - boxHeight) / 2 : cy - 320;
+        int presetTop = compact ? top + 116 : cy - 176;
+        int savedTop = compact ? top + 282 : cy + 20;
+        int rowStep = compact ? 42 : 51;
+        int rowHeight = compact ? 36 : 44;
+        int rowsPerPage = compact ? 2 : 3;
+        int navTop = compact ? top + 382 : cy + 190;
+        int backTop = compact ? top + 432 : cy + 248;
+        int maxPage = files.empty() ? 0 : static_cast<int>((files.size() - 1) / rowsPerPage);
+        page = std::min(page, maxPage);
+        Rectangle back = {static_cast<float>(cx - 280), static_cast<float>(backTop), 560, 44};
+        Rectangle prev = {static_cast<float>(cx - 280), static_cast<float>(navTop), 130, 42};
+        Rectangle next = {static_cast<float>(cx + 150), static_cast<float>(navTop), 130, 42};
         BeginDrawing();
         ClearBackground(Theme::background);
         Theme::gothicBackdrop();
-        Rectangle box = {static_cast<float>(cx - 310), static_cast<float>(cy - 320), 620, 640};
+        Rectangle box = {static_cast<float>(cx - 310), static_cast<float>(top),
+                         620, static_cast<float>(boxHeight)};
         DrawRectangleRounded(box, 0.03f, 6, Theme::panel);
         DrawRectangleRoundedLinesEx(box, 0.03f, 6, 1, Theme::border);
-        Theme::drawText("СЦЕНЫ", cx - 280, cy - 288, 29, Theme::text);
-        Theme::drawText("Выберите пример или сохранённый проект", cx - 280, cy - 247, 15, Theme::muted);
-        DrawLine(cx - 280, cy - 220, cx + 280, cy - 220, Theme::border);
-        Theme::drawText("ГОТОВЫЕ СЦЕНЫ", cx - 280, cy - 205, 15, Theme::accent);
+        Theme::drawText("СЦЕНЫ", cx - 280, compact ? top + 20 : cy - 288, 29, Theme::text);
+        Theme::drawText("Выберите пример или сохранённый проект", cx - 280,
+                        compact ? top + 56 : cy - 247, 15, Theme::muted);
+        DrawLine(cx - 280, compact ? top + 82 : cy - 220,
+                 cx + 280, compact ? top + 82 : cy - 220, Theme::border);
+        Theme::drawText("ГОТОВЫЕ СЦЕНЫ", cx - 280,
+                        compact ? top + 90 : cy - 205, 15, Theme::accent);
         for (int ix = 0; ix < static_cast<int>(presets.size()); ++ix) {
             Rectangle row = {static_cast<float>(cx - 280),
-                             static_cast<float>(cy - 176 + ix * 51), 560, 44};
+                             static_cast<float>(presetTop + ix * rowStep), 560,
+                             static_cast<float>(rowHeight)};
             Theme::button(row, false, true);
-            Theme::fitText(presets[ix].n.c_str(), {row.x + 16, row.y + 11, 528, 24},
+            Theme::fitText(presets[ix].n.c_str(),
+                           {row.x + 16, row.y + (compact ? 7.0f : 11.0f), 528, 24},
                            17, Theme::text);
         }
-        Theme::drawText("МОИ ПРОЕКТЫ", cx - 280, cy - 9, 15, Theme::accent);
-        if (files.empty()) Theme::drawText("Сохранённых проектов пока нет", cx - 280, cy + 25, 16, Theme::muted);
-        for (int ix = 0; ix < 3 && page * 3 + ix < static_cast<int>(files.size()); ++ix) {
+        Theme::drawText("МОИ ПРОЕКТЫ", cx - 280,
+                        compact ? top + 262 : cy - 9, 15, Theme::accent);
+        if (files.empty()) Theme::drawText("Сохранённых проектов пока нет", cx - 280,
+                                           savedTop + 5, 16, Theme::muted);
+        for (int ix = 0; ix < rowsPerPage &&
+                         page * rowsPerPage + ix < static_cast<int>(files.size()); ++ix) {
             Rectangle row = {static_cast<float>(cx - 280),
-                             static_cast<float>(cy + 20 + ix * 51), 560, 44};
+                             static_cast<float>(savedTop + ix * rowStep), 560,
+                             static_cast<float>(rowHeight)};
             Theme::button(row, false, true);
-            Theme::fitText(names[page * 3 + ix].c_str(),
-                           {row.x + 16, row.y + 11, 528, 24}, 17, Theme::text);
+            Theme::fitText(names[page * rowsPerPage + ix].c_str(),
+                           {row.x + 16, row.y + (compact ? 7.0f : 11.0f), 528, 24},
+                           17, Theme::text);
         }
         Theme::button(prev, false, page > 0);
-        Theme::button(next, false, (page + 1) * 3 < static_cast<int>(files.size()));
+        Theme::button(next, false, (page + 1) * rowsPerPage < static_cast<int>(files.size()));
         Theme::centeredText("НАЗАД", prev, 15, Theme::text);
         Theme::centeredText("ДАЛЕЕ", next, 15, Theme::text);
-        Theme::drawText(TextFormat("Страница %i", page + 1), cx - 58, cy + 202, 14, Theme::muted);
+        Theme::drawText(TextFormat("Страница %i", page + 1), cx - 58, navTop + 12, 14, Theme::muted);
         Theme::button(back, false, true);
         Theme::centeredText("В ГЛАВНОЕ МЕНЮ", back, 17, Theme::text);
-        if (!message.empty()) Theme::drawText(message.c_str(), cx - 280, cy + 299, 14, Theme::active);
+        if (!message.empty()) Theme::drawText(message.c_str(), cx - 280,
+                                              compact ? top + 486 : cy + 299,
+                                              14, Theme::active);
         EndDrawing();
         if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             Vector2 mouse = GetMousePosition();
             if (CheckCollisionPointRec(mouse, back)) return std::nullopt;
             if (CheckCollisionPointRec(mouse, prev) && page > 0) --page;
-            if (CheckCollisionPointRec(mouse, next) && (page + 1) * 3 < static_cast<int>(files.size())) ++page;
+            if (CheckCollisionPointRec(mouse, next) &&
+                (page + 1) * rowsPerPage < static_cast<int>(files.size())) ++page;
             for (int ix = 0; ix < static_cast<int>(presets.size()); ++ix) {
                 Rectangle row = {static_cast<float>(cx - 280),
-                                 static_cast<float>(cy - 176 + ix * 51), 560, 44};
+                                 static_cast<float>(presetTop + ix * rowStep), 560,
+                                 static_cast<float>(rowHeight)};
                 if (CheckCollisionPointRec(mouse, row)) return presets[ix];
             }
-            for (int ix = 0; ix < 3 && page * 3 + ix < static_cast<int>(files.size()); ++ix) {
+            for (int ix = 0; ix < rowsPerPage &&
+                             page * rowsPerPage + ix < static_cast<int>(files.size()); ++ix) {
                 Rectangle row = {static_cast<float>(cx - 280),
-                                 static_cast<float>(cy + 20 + ix * 51), 560, 44};
+                                 static_cast<float>(savedTop + ix * rowStep), 560,
+                                 static_cast<float>(rowHeight)};
                 if (CheckCollisionPointRec(mouse, row)) {
-                    try { return SceneLibrary::load(files[page * 3 + ix]); }
+                    try { return SceneLibrary::load(files[page * rowsPerPage + ix]); }
                     catch (const std::exception&) { message = "Не удалось открыть этот проект"; }
                 }
             }

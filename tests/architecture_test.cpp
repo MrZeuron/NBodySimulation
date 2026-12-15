@@ -1,4 +1,5 @@
 #include "../src/app/AppController.h"
+#include "../src/app/WindowSetup.h"
 #include "../src/domain/YellowDwarf.h"
 #include "../src/domain/Pulsar.h"
 #include "../src/domain/Magnetar.h"
@@ -95,6 +96,13 @@ void checkHierarchy(std::size_t d) {
 }
 
 int main() {
+    WindowSize laptopWindow = WindowSetup::fitToWorkArea(1366, 728);
+    require(laptopWindow.width <= 1366 && laptopWindow.height <= 728,
+            "Window does not fit the laptop work area");
+    WindowSize compactWindow = WindowSetup::fitToWorkArea(1024, 560);
+    require(compactWindow.width <= 1024 && compactWindow.height <= 560 &&
+            compactWindow.width > 560 && compactWindow.height > 214,
+            "Compact window leaves no simulation area");
     checkHierarchy(2);
 
     const char* typeNames[] = {
@@ -265,6 +273,8 @@ int main() {
     VectorND world = VectorND::zero2();
     require(launchRenderer.screenToWorld(600, 360, world),
             "2D placement point is not reachable");
+    SetWindowSize(960, 540);
+    launchRenderer.draw(flatApp.simulation(), "Верле", false, 0, false, "");
     CloseWindow();
 
     std::cout << "Architecture tests passed\n";

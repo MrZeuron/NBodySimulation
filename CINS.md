@@ -136,6 +136,12 @@ CINS задаёт короткий, единообразный словарь д
 | `minX`, `maxX`, `minY`, `maxY`, `widthScale`, `heightScale`, `sceneWidth`, `sceneHeight` | view bounds | границы сцены и масштаб | Автоматическое размещение загруженной системы в окне | `double` | ед. сцены, пиксели, масштаб | `Renderer::focusScene` | средний |
 | `added`, `binaryDistance`, `minR`, `maxR`, `step` | test measurements | измерения теста | Проверка файла и длительной устойчивости орбит | итератор, `double`, массивы, `int` | ед. сцены, шаги | `scene_library_test` | низкий |
 | `limit`, `j` | text limit / second index | предел строки и второй индекс | Проверка длины имени и пересечения пар тел | `size_t` | байты, индекс | `SceneLibrary` | низкий |
+| `workWidth`, `workHeight`, `availableWidth`, `availableHeight` | window work area | рабочая область и доступный размер окна | Подбор начального окна под экран устройства | `int` | пиксели | `WindowSetup` | средний |
+| `windowSize`, `laptopWindow`, `compactWindow`, `width`, `height` | fitted window size | размеры окна и их компоненты | Настройка окна и проверка типичных экранов | `WindowSize`/`int` | пиксели | запуск, контроллер, тест | средний |
+| `workArea` | desktop work area | рабочая область Windows | Получение области экрана без панели задач | `RECT` | пиксели | `WindowSetup` | средний |
+| `compact`, `boxHeight`, `top`, `presetTop`, `savedTop`, `rowStep`, `rowHeight`, `rowsPerPage`, `navTop`, `backTop`, `maxPage` | compact scene menu | геометрия компактного меню сцен | Размещение и выбор строк на невысоких экранах | `bool`/`int` | пиксели, строки, страницы | `main.cpp` | низкий |
+| `directoryUtf8`, `directoryPath`, `byte` | UTF-8 directory | путь к сценам в UTF-8 | Корректная работа с кириллицей в пути установки | `string`/`u8string`/`unsigned char` | байты UTF-8 | `SceneLibrary` | средний |
+| `windowsDirectory`, `fontDirectory` | system font location | каталог системного шрифта | Поиск Arial или Segoe UI без жёсткой привязки к диску C | `const char*`/`string` | путь | `Theme` | низкий |
 
 Публичные функции (`position()`, `velocity()`, `mass()`, `dimension()`, `bodies()` и др.), типы и имена внешних полей raylib сохранены. Параметры публичных методов тоже сохраняют исходные имена, если они относятся к внешнему/публичному контракту.
 
