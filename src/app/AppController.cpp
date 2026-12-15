@@ -1,4 +1,5 @@
 #include "AppController.h"
+#include "WindowSetup.h"
 #include "../visualization/Theme.h"
 #include "../visualization/NumberFormat.h"
 #include "../visualization/ViewSettings.h"
@@ -458,9 +459,17 @@ void AppController::run(int frameLimit) {
     bool ownsWindow = !IsWindowReady();
     if (ownsWindow) {
         SetTraceLogLevel(LOG_NONE);
-        InitWindow(1600, 900, "Симулятор небесных тел");
+        const WindowSize windowSize = WindowSetup::desktopSize();
+        SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+        InitWindow(windowSize.width, windowSize.height, "Симулятор небесных тел");
+        if (IsWindowReady()) {
+            SetWindowMinSize(std::min(960, windowSize.width),
+                             std::min(540, windowSize.height));
+            SetExitKey(KEY_NULL);
+        }
     }
     if (!IsWindowReady()) {
+        WindowSetup::showStartupError();
         throw std::runtime_error("Не удалось создать окно");
     }
     if (ownsWindow) Theme::loadFont();

@@ -2,6 +2,7 @@
 
 #include <raylib.h>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
 // Общие цвета и элементы оформления меню и экрана симуляции.
@@ -35,8 +36,11 @@ namespace Theme {
         codepoints[count++] = 0x2014; // —
         codepoints[count++] = 0x2026; // …
         codepoints[count++] = 0x2212; // −
-        std::string path = "C:/Windows/Fonts/arial.ttf";
-        if (!FileExists(path.c_str())) path = "C:/Windows/Fonts/segoeui.ttf";
+        const char* windowsDirectory = std::getenv("WINDIR");
+        const std::string fontDirectory = windowsDirectory
+            ? std::string(windowsDirectory) + "/Fonts/" : "C:/Windows/Fonts/";
+        std::string path = fontDirectory + "arial.ttf";
+        if (!FileExists(path.c_str())) path = fontDirectory + "segoeui.ttf";
         if (!FileExists(path.c_str())) path = "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf";
         if (!FileExists(path.c_str())) path = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
         if (FileExists(path.c_str())) {

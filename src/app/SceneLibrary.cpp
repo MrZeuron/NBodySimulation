@@ -99,7 +99,13 @@ SceneData SceneLibrary::snapshot(const Simulation& sim, const std::string& n) {
 }
 
 std::filesystem::path SceneLibrary::directory() {
-    return std::filesystem::path(GetApplicationDirectory()) / "projects";
+    const std::string directoryUtf8 = GetApplicationDirectory();
+    std::u8string directoryPath;
+    directoryPath.reserve(directoryUtf8.size());
+    for (unsigned char byte : directoryUtf8) {
+        directoryPath.push_back(static_cast<char8_t>(byte));
+    }
+    return std::filesystem::path(directoryPath) / "projects";
 }
 
 std::vector<std::filesystem::path> SceneLibrary::savedFiles() {
