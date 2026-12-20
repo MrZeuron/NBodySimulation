@@ -3,8 +3,13 @@
 
 class NeutronStar : public StellarRemnant {
 public:
-    NeutronStar(double m, const VectorND& p, const VectorND& v);
-    Appearance appearance() const override;
-    const char* typeName() const override;
-    std::unique_ptr<CelestialBody> clone() const override;
+    using StellarRemnant::StellarRemnant;
+
+    Appearance appearance() const override {
+        return {'N', {155, 175, 255}, 0.18, 0.9};
+    }
+    const char* typeName() const override { return "NeutronStar"; }
+    std::unique_ptr<CelestialBody> clone() const override {
+        return std::make_unique<NeutronStar>(*this);
+    }
 };

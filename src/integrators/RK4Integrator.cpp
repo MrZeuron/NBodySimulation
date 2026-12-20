@@ -3,7 +3,7 @@
 std::vector<CelestialBody> RK4Integrator::step(
     const std::vector<CelestialBody>& bs,
     const GravityModel& gravity,
-    double dt) const {
+    double dt, IntegrationReadout* readout) const {
     requireValidStep(dt);
 
     std::vector<VectorND> velocity1 = velocitiesOf(bs);
@@ -35,5 +35,8 @@ std::vector<CelestialBody> RK4Integrator::step(
         VectorND v = bs[i].velocity() + velocityChange * (dt / 6.0);
         res.push_back(CelestialBody(bs[i].mass(), p, v));
     }
+    recordStep(readout, bs, res, gravity, dt,
+               {&velocity1, &velocity2, &velocity3, &velocity4},
+               {&acceleration1, &acceleration2, &acceleration3, &acceleration4});
     return res;
 }

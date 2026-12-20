@@ -3,8 +3,13 @@
 
 class Asteroid : public SmallBody {
 public:
-    Asteroid(double m, const VectorND& p, const VectorND& v);
-    Appearance appearance() const override;
-    const char* typeName() const override;
-    std::unique_ptr<CelestialBody> clone() const override;
+    using SmallBody::SmallBody;
+
+    Appearance appearance() const override {
+        return {'a', {150, 120, 95}, 0.1, 0.0, SurfaceStyle::Irregular};
+    }
+    const char* typeName() const override { return "Asteroid"; }
+    std::unique_ptr<CelestialBody> clone() const override {
+        return std::make_unique<Asteroid>(*this);
+    }
 };

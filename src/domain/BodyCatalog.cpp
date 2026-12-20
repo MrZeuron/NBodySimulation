@@ -116,7 +116,7 @@ std::unique_ptr<CelestialBody> createBody(int k, const VectorND& p) {
     }
 }
 
-int bodyTypeOf(const CelestialBody& b) {
+int bodyTypeOf(const CelestialBody& b, int fallback) {
     static const char* typeNames[] = {
         "RockyPlanet", "GasGiant", "IceGiant", "RedDwarf", "YellowDwarf",
         "RedGiant", "Supergiant", "Asteroid", "Comet", "Meteoroid",
@@ -126,7 +126,7 @@ int bodyTypeOf(const CelestialBody& b) {
     for (int k = 0; k < bodyTypeCount(); ++k) {
         if (b.typeName() == std::string(typeNames[k])) return k;
     }
-    return 7;
+    return fallback;
 }
 
 std::unique_ptr<CelestialBody> mergeBodies(const CelestialBody& first,

@@ -3,7 +3,39 @@
 #include <cmath>
 #include <stdexcept>
 
-Integrator::~Integrator() {
+void Integrator::recordStep(IntegrationReadout* readout,
+    const std::vector<CelestialBody>& bs, const std::vector<CelestialBody>& res,
+    const GravityModel& gravity, double dt,
+    std::initializer_list<const std::vector<VectorND>*> vs,
+    std::initializer_list<const std::vector<VectorND>*> as) const {
+    if (!readout) return;
+    readout->valid = false;
+    std::size_t ix = readout->ix;
+    if (ix >= bs.size()) return;
+    readout->dt = dt;
+    readout->m = bs[ix].mass();
+    readout->gc = gravity.gravitationalConstant();
+    readout->p0 = bs[ix].position();
+    readout->v0 = bs[ix].velocity();
+    readout->p1 = res[ix].position();
+    readout->v1 = res[ix].velocity();
+    readout->stages = 0;
+    for (const auto* v : vs) readout->vs[readout->stages++] = (*v)[ix];
+    int stage = 0;
+    for (const auto* a : as) readout->as[stage++] = (*a)[ix];
+    readout->source = -1;
+    readout->pairAcceleration = VectorND(2);
+    for (std::size_t j = 0; j < bs.size(); ++j) {
+        if (j == ix) continue;
+        VectorND a = gravity.accelerationFrom(bs[ix], bs[j]);
+        if (readout->source < 0 || a.squaredNorm() > readout->pairAcceleration.squaredNorm()) {
+            readout->source = static_cast<int>(j);
+            readout->sourceMass = bs[j].mass();
+            readout->df = bs[j].position() - bs[ix].position();
+            readout->pairAcceleration = a;
+        }
+    }
+    readout->valid = true;
 }
 
 void Integrator::requireValidStep(double dt) const {

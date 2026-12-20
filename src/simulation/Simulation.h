@@ -32,7 +32,7 @@ public:
     void addBody(const CelestialBody& b);
     void setBodyMass(std::size_t ix, double m);
     void removeBody(std::size_t ix);
-    void step();
+    void step(IntegrationReadout* readout = nullptr);
     void reset();
 
 private:
@@ -48,4 +48,5 @@ private:
     void requireValidBodies(const std::vector<CelestialBody>& bs) const;
     double energyOf(const std::vector<CelestialBody>& bs) const;
     void mergeCollisions(std::vector<std::unique_ptr<CelestialBody>>& bs) const;
+    void replaceBodies(std::vector<std::unique_ptr<CelestialBody>> bs);
 };

@@ -36,17 +36,7 @@ std::vector<VectorND> GravityModel::calculateAccelerations(
     for (std::size_t i = 0; i < bs.size(); ++i) {
         for (std::size_t j = i + 1; j < bs.size(); ++j) {
             VectorND df = bs[j].position() - bs[i].position();
-            double distanceSquared = requireSquaredDistance(df);
-            double effectiveSquared = std::max(distanceSquared, 1.0);
-            double denominator = effectiveSquared;
-            if (!std::isfinite(denominator) || denominator <= 0.0) {
-                throw std::overflow_error("Distance is too small for gravity calculation");
-            }
-
-            double factor = gc / denominator;
-            if (!std::isfinite(factor)) {
-                throw std::overflow_error("Acceleration is too large");
-            }
+            double factor = pairFactor(df);
 
             accelerations[i] += df * (factor * bs[j].mass());
             accelerations[j] -= df * (factor * bs[i].mass());
@@ -106,5 +96,12 @@ double GravityModel::requireSquaredDistance(const VectorND& df) const {
     return distanceSquared;
 }
 
-GravityModel::~GravityModel() {
+double GravityModel::pairFactor(const VectorND& df) const {
+    return gc / std::max(requireSquaredDistance(df), 1.0);
+}
+
+VectorND GravityModel::accelerationFrom(const CelestialBody& b,
+                                        const CelestialBody& source) const {
+    VectorND df = source.position() - b.position();
+    return df * (pairFactor(df) * source.mass());
 }

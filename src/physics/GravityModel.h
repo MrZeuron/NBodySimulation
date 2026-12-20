@@ -7,9 +7,10 @@
 // Общее правило расчёта гравитации для всей системы тел.
 class GravityModel {
 public:
-    virtual ~GravityModel();
+    virtual ~GravityModel() = default;
     double gravitationalConstant() const;
     double circularOrbitSpeed(double mc, double r) const;
+    VectorND accelerationFrom(const CelestialBody& b, const CelestialBody& source) const;
 
     virtual std::size_t dimension() const = 0;
     virtual std::vector<VectorND> calculateAccelerations(
@@ -23,4 +24,5 @@ private:
     double gc;
     void requireValidBodies(const std::vector<CelestialBody>& bs) const;
     double requireSquaredDistance(const VectorND& df) const;
+    double pairFactor(const VectorND& df) const;
 };

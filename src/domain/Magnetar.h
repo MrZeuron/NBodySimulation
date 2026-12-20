@@ -3,8 +3,13 @@
 
 class Magnetar : public NeutronStar {
 public:
-    Magnetar(double m, const VectorND& p, const VectorND& v);
-    Appearance appearance() const override;
-    const char* typeName() const override;
-    std::unique_ptr<CelestialBody> clone() const override;
+    using NeutronStar::NeutronStar;
+
+    Appearance appearance() const override {
+        return {'M', {225, 145, 245}, 0.18, 1.5};
+    }
+    const char* typeName() const override { return "Magnetar"; }
+    std::unique_ptr<CelestialBody> clone() const override {
+        return std::make_unique<Magnetar>(*this);
+    }
 };

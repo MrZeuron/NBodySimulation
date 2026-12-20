@@ -46,11 +46,7 @@ private:
     double sb = 0.0;
     bool dragTs = false;
     IntegrationReadout ir;
-    int bi7 = -1;
-    double t7 = 0.0;
     double wt7 = 0.0;
-    VectorND p7;
-    VectorND v7;
     bool isRun;
     bool isExit;
     bool isSaving = false;
@@ -61,7 +57,6 @@ private:
     void handleMassInput();
     void applyMass();
     void toggleObserverMode();
-    void refreshIntegrationReadout();
     void handleSaveInput();
     void saveScene();
 };

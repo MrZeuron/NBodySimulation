@@ -8,6 +8,23 @@
 #include <cmath>
 #include <stdexcept>
 
+static void editText(std::string& text, bool isMass) {
+    for (int ch = GetCharPressed(); ch != 0; ch = GetCharPressed()) {
+        bool allowed = isMass ? (ch >= '0' && ch <= '9') || ch == '.' ||
+            ch == ',' || ch == ' ' || ch == '+' || (ch >= 0x0400 && ch <= 0x04FF)
+            : ch >= 32 && ch != 127;
+        if (!allowed) continue;
+        int bytes = 0;
+        const char* letter = CodepointToUTF8(ch, &bytes);
+        if (text.size() + bytes <= (isMass ? 64 : 80)) text.append(letter, bytes);
+    }
+    if (IsKeyPressed(KEY_BACKSPACE) && !text.empty()) {
+        std::size_t ix = text.size() - 1;
+        while (ix > 0 && (static_cast<unsigned char>(text[ix]) & 0xC0) == 0x80) --ix;
+        text.erase(ix);
+    }
+}
+
 AppController::AppController()
     : g2(0.2),
       si(&ver),
@@ -16,7 +33,6 @@ AppController::AppController()
       p0(2),
       x0(0), y0(0),
       isMi(false), isPause(false),
-      p7(2), v7(2),
       isRun(true), isExit(false) {
     std::vector<const CelestialBody*> empty;
     sim = std::make_unique<Simulation>(empty, g2, ver, 0.02);
@@ -71,7 +87,6 @@ void AppController::handleKey(char key) {
     case 'R':
         sim->reset();
         sb = 0.0;
-        bi7 = -1;
         ir.valid = false;
         ren.clearTrails();
         ren.record(*sim);
@@ -79,23 +94,15 @@ void AppController::handleKey(char key) {
         msg.clear();
         break;
     case '1':
-        si = &eul;
-        mn = "Эйлер";
-        bi7 = -1;
-        ir.valid = false;
-        break;
     case '2':
-        si = &rk;
-        mn = "Рунге-Кутта";
-        bi7 = -1;
+    case '3': {
+        const Integrator* methods[] = {&eul, &rk, &ver};
+        const char* names[] = {"Эйлер", "Рунге-Кутта", "Верле"};
+        si = methods[key - '1'];
+        mn = names[key - '1'];
         ir.valid = false;
         break;
-    case '3':
-        si = &ver;
-        mn = "Верле";
-        bi7 = -1;
-        ir.valid = false;
-        break;
+    }
     case '+':
     case '=':
         if (ren.scale() * 1.1 <= 5.0) {
@@ -146,7 +153,6 @@ void AppController::applyMass() {
             throw std::invalid_argument("Invalid mass");
         }
         sim->setBodyMass(static_cast<std::size_t>(bi), m);
-        bi7 = -1;
         ir.valid = false;
         ren.clearTrails();
         ren.record(*sim);
@@ -159,24 +165,7 @@ void AppController::applyMass() {
 }
 
 void AppController::handleMassInput() {
-    int ch = GetCharPressed();
-    while (ch != 0) {
-        if ((ch >= '0' && ch <= '9') || ch == '.' ||
-             ch == ',' || ch == ' ' || ch == '+' ||
-             (ch >= 0x0400 && ch <= 0x04FF)) {
-            int bytes = 0;
-            const char* letter = CodepointToUTF8(ch, &bytes);
-            if (mi.size() + bytes <= 64) mi.append(letter, bytes);
-        }
-        ch = GetCharPressed();
-    }
-    if (IsKeyPressed(KEY_BACKSPACE) && !mi.empty()) {
-        while (!mi.empty() &&
-               (static_cast<unsigned char>(mi.back()) & 0xC0) == 0x80) {
-            mi.pop_back();
-        }
-        if (!mi.empty()) mi.pop_back();
-    }
+    editText(mi, true);
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) applyMass();
     if (IsKeyPressed(KEY_ESCAPE)) isMi = false;
     while (GetKeyPressed() != 0) {}
@@ -194,20 +183,7 @@ void AppController::saveScene() {
 }
 
 void AppController::handleSaveInput() {
-    int ch = GetCharPressed();
-    while (ch != 0) {
-        if (ch >= 32 && ch != 127) {
-            int bytes = 0;
-            const char* letter = CodepointToUTF8(ch, &bytes);
-            if (sceneName.size() + bytes <= 80) sceneName.append(letter, bytes);
-        }
-        ch = GetCharPressed();
-    }
-    if (IsKeyPressed(KEY_BACKSPACE) && !sceneName.empty()) {
-        do { sceneName.pop_back(); }
-        while (!sceneName.empty() &&
-               (static_cast<unsigned char>(sceneName.back()) & 0xC0) == 0x80);
-    }
+    editText(sceneName, false);
     if (IsKeyPressed(KEY_ESCAPE)) isSaving = false;
     if ((IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) &&
         !sceneName.empty()) saveScene();
@@ -232,35 +208,6 @@ void AppController::toggleObserverMode() {
     dragTs = false;
     isMi = false;
     msg.clear();
-}
-
-void AppController::refreshIntegrationReadout() {
-    if (bi < 0 || static_cast<std::size_t>(bi) >= sim->bodyCount()) {
-        bi7 = -1;
-        ir.valid = false;
-        return;
-    }
-    const CelestialBody& b = sim->body(static_cast<std::size_t>(bi));
-    if (bi7 != bi || sim->time() < t7) {
-        bi7 = bi;
-        t7 = sim->time();
-        wt7 = GetTime();
-        p7 = b.position();
-        v7 = b.velocity();
-        ir.valid = false;
-        return;
-    }
-    double interval = sim->time() - t7;
-    if (GetTime() - wt7 < 0.5 || interval <= 0.0) return;
-    ir.interval = interval;
-    ir.displacement = (b.position() - p7).norm();
-    ir.speedChange = b.velocity().norm() - v7.norm();
-    ir.a = (b.velocity() - v7).norm() / interval;
-    ir.valid = true;
-    t7 = sim->time();
-    wt7 = GetTime();
-    p7 = b.position();
-    v7 = b.velocity();
 }
 
 void AppController::handleMouse() {
@@ -288,6 +235,9 @@ void AppController::handleMouse() {
             isRun = false;
             return;
         }
+    }
+    if (mouse.x >= GetScreenWidth() - 370 && mouse.y >= 116) {
+        ren.scrollObjectPanel(GetMouseWheelMove());
     }
     if (isObs) {
         float wheel = GetMouseWheelMove();
@@ -353,7 +303,6 @@ void AppController::handleMouse() {
                     ren.clearTrails();
                     ren.record(*sim);
                     bi = -1;
-                    bi7 = -1;
                     ir.valid = false;
                     isMi = false;
                     mi.clear();
@@ -384,7 +333,6 @@ void AppController::handleMouse() {
                                      static_cast<int>(mouse.y), *sim);
         if (b >= 0) {
             bi = b;
-            bi7 = -1;
             ir.valid = false;
             mi.clear();
             isMi = false;
@@ -414,11 +362,9 @@ void AppController::handleMouse() {
             if (sim->bodyCount() <= previousCount) {
                 msg = "Тела объединились";
                 bi = -1;
-                bi7 = -1;
                 ir.valid = false;
             } else {
                 bi = static_cast<int>(sim->bodyCount() - 1);
-                bi7 = -1;
                 ir.valid = false;
                 mi.clear();
                 msg.clear();
@@ -521,7 +467,6 @@ void AppController::run(int frameLimit) {
                 }
             }
             if (!isRun) break;
-            refreshIntegrationReadout();
             ren.draw(*sim, mn, isPause, k1,
                            isObs, msg.c_str(),
                            isPlace ? &p0 : nullptr, GetMousePosition(),
@@ -535,22 +480,25 @@ void AppController::run(int frameLimit) {
                     sb -= steps;
                     for (int step = 0; step < steps; ++step) {
                         std::size_t previousCount = sim->bodyCount();
-                        sim->step();
+                        // Снимок раз в полсекунды без повторного запуска физики.
+                        bool sample = bi >= 0 && (!ir.valid || GetTime() - wt7 >= 0.5);
+                        if (sample) ir.ix = static_cast<std::size_t>(bi);
+                        sim->step(sample ? &ir : nullptr);
+                        if (sample) wt7 = GetTime();
                         if (sim->bodyCount() < previousCount) {
                             ren.clearTrails();
                             vLaunch.assign(sim->bodyCount(),
                                                      VectorND(sim->dimension()));
                             bi = -1;
-                            bi7 = -1;
                             ir.valid = false;
                             isMi = false;
                             msg = "Тела объединились";
                         }
                     }
                     ren.record(*sim);
-                    refreshIntegrationReadout();
                 } catch (const std::exception&) {
                     isPause = true;
+                    ir.valid = false;
                     msg = "Расчёт остановлен: проверьте параметры тел";
                 }
             }

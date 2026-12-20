@@ -4,14 +4,6 @@
 #include <raylib.h>
 #include <vector>
 
-struct IntegrationReadout {
-    bool valid = false;
-    double interval = 0.0;
-    double displacement = 0.0;
-    double speedChange = 0.0;
-    double a = 0.0;
-};
-
 class Renderer {
 public:
     Renderer();
@@ -27,6 +19,7 @@ public:
     int bodyItemAt(int x, int y) const;
     void toggleGroup(int g);
     void scrollGroups(float wheel);
+    void scrollObjectPanel(float wheel);
     bool timeScaleAt(int x, int y, double& fraction) const;
     int integratorAt(int x, int y) const;
     bool exitButtonAt(int x, int y) const;
@@ -47,7 +40,7 @@ public:
               const std::vector<VectorND>* launchVelocities = nullptr,
               double timeScale = 1.0,
               const IntegrationReadout* readout = nullptr,
-              const char* sceneName = nullptr) const;
+              const char* sceneName = nullptr);
 
 private:
     static const int PANEL_W = 370;
@@ -59,6 +52,9 @@ private:
     std::vector<std::vector<VectorND>> tr;
     std::vector<bool> eg;
     int cs = 0;
+    int ps = 0;
+    int ph = 0;
+    int pb = -1;
 
     int catalogcontentHeight() const;
     int catalogMaxScroll() const;
@@ -80,7 +76,7 @@ private:
     void drawObjectPanel(const Simulation& sim, int bi,
                          const char* mi, bool isMi,
                          bool isObs,
-                         const IntegrationReadout* readout) const;
+                         const IntegrationReadout* readout);
     void drawLeftFooter(bool isPause, bool isObs) const;
     void drawInfo(const Simulation& sim, const char* mn,
                   bool isPause,

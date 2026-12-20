@@ -3,8 +3,13 @@
 
 class BrownDwarf : public CelestialBody {
 public:
-    BrownDwarf(double m, const VectorND& p, const VectorND& v);
-    Appearance appearance() const override;
-    const char* typeName() const override;
-    std::unique_ptr<CelestialBody> clone() const override;
+    using CelestialBody::CelestialBody;
+
+    Appearance appearance() const override {
+        return {'b', {170, 95, 65}, 0.55, 0.5};
+    }
+    const char* typeName() const override { return "BrownDwarf"; }
+    std::unique_ptr<CelestialBody> clone() const override {
+        return std::make_unique<BrownDwarf>(*this);
+    }
 };
