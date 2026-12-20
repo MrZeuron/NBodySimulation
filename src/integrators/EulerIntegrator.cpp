@@ -3,10 +3,12 @@
 std::vector<CelestialBody> EulerIntegrator::step(
     const std::vector<CelestialBody>& bs,
     const GravityModel& gravity,
-    double dt) const {
+    double dt, IntegrationReadout* readout) const {
     requireValidStep(dt);
 
     std::vector<VectorND> velocities = velocitiesOf(bs);
     std::vector<VectorND> accelerations = accelerationsOf(bs, gravity);
-    return makeStage(bs, velocities, accelerations, dt);
+    auto res = makeStage(bs, velocities, accelerations, dt);
+    recordStep(readout, bs, res, gravity, dt, {&velocities}, {&accelerations});
+    return res;
 }

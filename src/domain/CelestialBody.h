@@ -9,7 +9,7 @@ class CelestialBody {
 public:
     // Конструктор задаёт массу, положение и начальную скорость.
     CelestialBody(double m, const VectorND& p, const VectorND& v);
-    virtual ~CelestialBody();
+    virtual ~CelestialBody() = default;
     virtual std::unique_ptr<CelestialBody> clone() const;
     virtual Appearance appearance() const;
     virtual const char* typeName() const;

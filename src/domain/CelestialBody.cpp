@@ -19,9 +19,6 @@ CelestialBody::CelestialBody(double m,
     }
 }
 
-CelestialBody::~CelestialBody() {
-}
-
 std::unique_ptr<CelestialBody> CelestialBody::clone() const {
     return std::make_unique<CelestialBody>(*this);
 }

@@ -7,5 +7,5 @@ public:
     std::vector<CelestialBody> step(
         const std::vector<CelestialBody>& bs,
         const GravityModel& gravity,
-        double dt) const override;
+        double dt, IntegrationReadout* readout = nullptr) const override;
 };

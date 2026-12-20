@@ -4,6 +4,7 @@
 #include "VerletIntegrator.h"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
@@ -85,6 +86,51 @@ void checkGravityStep(const Integrator& integrator, const GravityModel& gravity)
             "gravity step changed the original state");
 }
 
+// Подстановка в формулы панели должна воспроизводить настоящий шаг метода.
+void checkReadout(const Integrator& integrator, int stages) {
+    Gravity2D gravity(0.2);
+    VectorND p(2), v(2);
+    p[0] = 4.0;
+    p[1] = -3.0;
+    v[1] = 0.3;
+    std::vector<CelestialBody> bs = {
+        CelestialBody(2.0, VectorND(2), VectorND(2)),
+        CelestialBody(0.5, p, v),
+        CelestialBody(0.1, p * -1.0, v * -1.0)
+    };
+    IntegrationReadout ir;
+    ir.ix = 1;
+    auto expected = integrator.step(bs, gravity, 0.02);
+    auto traced = integrator.step(bs, gravity, 0.02, &ir);
+    require(ir.valid && ir.stages == stages && ir.source == 0,
+            "readout missed the selected body, stages or dominant source");
+    VectorND vp = ir.v0;
+    VectorND a = ir.as[0];
+    if (stages == 4) {
+        vp = (ir.vs[0] + ir.vs[1]*2 + ir.vs[2]*2 + ir.vs[3]) * (1.0/6);
+        a = (ir.as[0] + ir.as[1]*2 + ir.as[2]*2 + ir.as[3]) * (1.0/6);
+    }
+    VectorND p1 = ir.p0 + vp * ir.dt;
+    VectorND v1 = ir.v0 + a * ir.dt;
+    if (stages == 2) {
+        p1 += ir.as[0] * (ir.dt * ir.dt / 2.0);
+        v1 = ir.v0 + (ir.as[0] + ir.as[1]) * (ir.dt / 2.0);
+    }
+    require((p1 - ir.p1).norm() < 1e-12 && (v1 - ir.v1).norm() < 1e-12,
+            "displayed integration formulas disagree with the actual step");
+    VectorND pair = ir.df * (ir.gc * ir.sourceMass / std::max(ir.df.squaredNorm(), 1.0));
+    require((pair - ir.pairAcceleration).norm() < 1e-12,
+            "displayed pair force disagrees with the gravity model");
+    for (std::size_t ix = 0; ix < bs.size(); ++ix) {
+        require((expected[ix].position() - traced[ix].position()).norm() == 0.0 &&
+                (expected[ix].velocity() - traced[ix].velocity()).norm() == 0.0,
+                "recording formulas changed the simulation result");
+    }
+    ir.ix = bs.size();
+    integrator.step(bs, gravity, 0.02, &ir);
+    require(!ir.valid, "invalid selected index produced a valid readout");
+}
+
 int main() {
     EulerIntegrator euler;
     RK4Integrator rk4;
@@ -98,6 +144,9 @@ int main() {
     checkGravityStep(euler, gravity2);
     checkGravityStep(rk4, gravity2);
     checkGravityStep(verlet, gravity2);
+    checkReadout(euler, 1);
+    checkReadout(verlet, 2);
+    checkReadout(rk4, 4);
 
     std::vector<CelestialBody> emptyBodies;
     ConstantAcceleration gravity(2, 3.0);

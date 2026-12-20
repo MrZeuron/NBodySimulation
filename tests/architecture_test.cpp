@@ -13,6 +13,13 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+
+static_assert(std::is_base_of_v<CelestialBody, Planet> &&
+              std::is_base_of_v<Planet, RockyPlanet> &&
+              std::is_base_of_v<CelestialBody, Star> &&
+              std::is_base_of_v<Star, YellowDwarf>,
+              "The body hierarchy must retain three levels");
 
 void require(bool condition, const char* message) {
     if (!condition) {
@@ -275,6 +282,19 @@ int main() {
             "2D placement point is not reachable");
     SetWindowSize(960, 540);
     launchRenderer.draw(flatApp.simulation(), "Верле", false, 0, false, "");
+    IntegrationReadout ir;
+    ir.ix = 1;
+    orbit.step(&ir);
+    require(ir.valid && ir.t == orbit.time(), "simulation lost its successful step readout");
+    launchRenderer.draw(orbit, "Верле", false, 0, false, "", nullptr, {}, 1,
+                        "", false, nullptr, 1.0, &ir);
+    require(launchRenderer.massFieldAt(620, 270), "mass field is not reachable");
+    launchRenderer.scrollObjectPanel(-1000);
+    launchRenderer.draw(orbit, "Верле", true, 0, false, "", nullptr, {}, 1,
+                        "", false, nullptr, 1.0, &ir);
+    require(!launchRenderer.massFieldAt(620, 270), "scrolled field kept its old hitbox");
+    launchRenderer.scrollObjectPanel(1000);
+    require(launchRenderer.massFieldAt(620, 270), "mass field did not return after scrolling");
     CloseWindow();
 
     std::cout << "Architecture tests passed\n";

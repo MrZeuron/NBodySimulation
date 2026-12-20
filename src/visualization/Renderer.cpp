@@ -18,16 +18,8 @@ static void drawCircleGradient(Vector2 p, float r, Color inner, Color outer) {
 }
 
 static const char* bodyDisplayName(const CelestialBody& b) {
-    static const char* types[] = {
-        "RockyPlanet", "GasGiant", "IceGiant", "RedDwarf", "YellowDwarf",
-        "RedGiant", "Supergiant", "Asteroid", "Comet", "Meteoroid",
-        "WhiteDwarf", "NeutronStar", "Pulsar", "Magnetar", "BlackHole",
-        "Moon", "DwarfPlanet", "BrownDwarf"
-    };
-    for (int k = 0; k < bodyTypeCount(); ++k) {
-        if (std::string(b.typeName()) == types[k]) return bodyOption(k).n;
-    }
-    return "Тело";
+    int k = bodyTypeOf(b, -1);
+    return k < 0 ? "Тело" : bodyOption(k).n;
 }
 
 static Color toColor(BodyColor col, unsigned char alpha = 255) {
@@ -173,6 +165,11 @@ void Renderer::toggleGroup(int g) {
     cs = std::min(cs, catalogMaxScroll());
 }
 
+void Renderer::scrollObjectPanel(float wheel) {
+    int viewport = GetScreenHeight() - TOP_H - 52;
+    ps = std::clamp(ps - static_cast<int>(wheel * 48), 0, std::max(0, ph - viewport));
+}
+
 void Renderer::scrollGroups(float wheel) {
     cs = std::clamp(cs - static_cast<int>(wheel * 48),
                                 0, catalogMaxScroll());
@@ -256,17 +253,23 @@ bool Renderer::resetButtonAt(int x, int y) const {
 }
 
 bool Renderer::massFieldAt(int x, int y) const {
+    if (y < TOP_H + 52 || y >= GetScreenHeight()) return false;
+    y += ps;
     return x >= GetScreenWidth() - PANEL_W + 18 && x < GetScreenWidth() - 18 &&
            y >= TOP_H + 197 && y < TOP_H + 233;
 }
 
 bool Renderer::applyMassAt(int x, int y) const {
+    if (y < TOP_H + 52 || y >= GetScreenHeight()) return false;
+    y += ps;
     return x >= GetScreenWidth() - PANEL_W + 18 &&
            x < GetScreenWidth() - PANEL_W + 178 &&
            y >= TOP_H + 241 && y < TOP_H + 275;
 }
 
 bool Renderer::deleteBodyAt(int x, int y) const {
+    if (y < TOP_H + 52 || y >= GetScreenHeight()) return false;
+    y += ps;
     return x >= GetScreenWidth() - PANEL_W + 190 && x < GetScreenWidth() - 18 &&
            y >= TOP_H + 241 && y < TOP_H + 275;
 }
@@ -539,12 +542,14 @@ void Renderer::drawControls(double timeScale, const char* mn,
 void Renderer::drawObjectPanel(const Simulation& sim, int bi,
                                const char* mi, bool isMi,
                                bool isObs,
-                               const IntegrationReadout* readout) const {
+                               const IntegrationReadout* readout) {
+    if (pb != bi) { ps = 0; pb = bi; }
     int left = GetScreenWidth() - PANEL_W;
     int x = left + 18;
     Theme::surface(left, TOP_H, PANEL_W, GetScreenHeight() - TOP_H);
     DrawLine(left, TOP_H, left, GetScreenHeight(), Theme::border);
     Theme::drawText("СВОЙСТВА ТЕЛА", x, TOP_H + 18, 18, Theme::text);
+    if (bi >= 0) Theme::drawText("Прокрутка", x + 248, TOP_H + 23, 12, Theme::muted);
     DrawLine(x, TOP_H + 51, GetScreenWidth() - 18, TOP_H + 51, Theme::border);
     if (bi < 0 || static_cast<std::size_t>(bi) >= sim.bodyCount()) {
         Rectangle hint = {static_cast<float>(x), static_cast<float>(TOP_H + 70),
@@ -568,43 +573,44 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
         Theme::drawText("HOME  вернуть камеру", x, TOP_H + 430, 15, Theme::muted);
         return;
     }
+    BeginScissorMode(left, TOP_H + 52, PANEL_W, GetScreenHeight() - TOP_H - 52);
+    int top = TOP_H - ps;
     const CelestialBody& b = sim.body(bi);
     Color col = toColor(b.appearance().col);
-    DrawCircle(x + 16, TOP_H + 67, 16, col);
+    DrawCircle(x + 16, top + 67, 16, col);
     Theme::fitText(b.name().empty() ? bodyDisplayName(b) : b.name().c_str(),
-                   {static_cast<float>(x + 44), static_cast<float>(TOP_H + 56),
+                   {static_cast<float>(x + 44), static_cast<float>(top + 56),
                     static_cast<float>(PANEL_W - 80), 26}, 19, Theme::text);
     Theme::fitText((std::string("Тело ") + std::to_string(bi + 1) + " · " + bodyDisplayName(b)).c_str(),
-                   {static_cast<float>(x), static_cast<float>(TOP_H + 94),
+                   {static_cast<float>(x), static_cast<float>(top + 94),
                     static_cast<float>(PANEL_W - 36), 22}, 15, Theme::muted);
     std::string m = "Масса: " +
                        readableNumber(b.mass() * DisplayUnits::tonnesPerMassUnit) + " т";
     Theme::fitText(m.c_str(),
-                   {static_cast<float>(x), static_cast<float>(TOP_H + 120),
+                   {static_cast<float>(x), static_cast<float>(top + 120),
                     static_cast<float>(PANEL_W - 36), 25}, 17, Theme::text);
     std::string speed = "Скорость: " +
                         readableNumber(DisplayUnits::speedValue(b.velocity().norm(), ViewSettings::kilometersPerHour())) +
                         " " + (ViewSettings::kilometersPerHour() ? "км/ч" : "м/с");
     Theme::fitText(speed.c_str(),
-                   {static_cast<float>(x), static_cast<float>(TOP_H + 148),
+                   {static_cast<float>(x), static_cast<float>(top + 148),
                     static_cast<float>(PANEL_W - 36), 24}, 16, Theme::muted);
     if (isObs) {
-        Theme::drawText("ТОЛЬКО ПРОСМОТР", x, TOP_H + 197, 15, Theme::accent);
+        Theme::drawText("ТОЛЬКО ПРОСМОТР", x, top + 197, 15, Theme::accent);
     } else {
         Theme::drawText("НОВАЯ МАССА, т", x,
-                        TOP_H + 177, 14, Theme::accent);
-        Rectangle field = {static_cast<float>(x), static_cast<float>(TOP_H + 197),
+                        top + 177, 14, Theme::accent);
+        Rectangle field = {static_cast<float>(x), static_cast<float>(top + 197),
                            static_cast<float>(PANEL_W - 36), 36};
         DrawRectangleRounded(field, 0.10f, 6, Theme::panelAlt);
         DrawRectangleRoundedLinesEx(field, 0.10f, 6, 1,
                                     isMi ? Theme::active : Theme::border);
-        BeginScissorMode(x + 10, TOP_H + 200, PANEL_W - 56, 30);
-        Theme::drawText(mi[0] == '\0' ? "Например: 1,5 млн" : mi,
-                        x + 12, TOP_H + 205, 17,
+        Theme::fitText(mi[0] == '\0' ? "Например: 1,5 млн" : mi,
+                        {static_cast<float>(x + 12), static_cast<float>(top + 205),
+                         PANEL_W - 60.0f, 26}, 17,
                         mi[0] == '\0' ? Theme::muted : Theme::text);
-        EndScissorMode();
-        Rectangle apply = {static_cast<float>(x), static_cast<float>(TOP_H + 241), 160, 34};
-        Rectangle remove = {static_cast<float>(x + 172), static_cast<float>(TOP_H + 241), 162, 34};
+        Rectangle apply = {static_cast<float>(x), static_cast<float>(top + 241), 160, 34};
+        Rectangle remove = {static_cast<float>(x + 172), static_cast<float>(top + 241), 162, 34};
         Theme::button(apply, false, true);
         Theme::button(remove, false, true);
         Theme::centeredText("ПРИМЕНИТЬ", apply, 15, Theme::text);
@@ -612,18 +618,18 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
     }
     std::string r = "Радиус на сцене: " + readableNumber(b.appearance().r);
     Theme::fitText(r.c_str(),
-                   {static_cast<float>(x), static_cast<float>(TOP_H + 286),
+                   {static_cast<float>(x), static_cast<float>(top + 286),
                     static_cast<float>(PANEL_W - 36), 22}, 14, Theme::muted);
-    DrawLine(x, TOP_H + 315, GetScreenWidth() - 18, TOP_H + 315, Theme::border);
-    Theme::drawText("ПОЛОЖЕНИЕ, ед. сцены", x, TOP_H + 326,
+    DrawLine(x, top + 315, GetScreenWidth() - 18, top + 315, Theme::border);
+    Theme::drawText("ПОЛОЖЕНИЕ, ед. сцены", x, top + 326,
                     14, Theme::accent);
     for (std::size_t ax = 0; ax < b.position().dimension(); ++ax) {
         std::string coordinate = std::string(1, "XYZ"[ax]) + "   " +
                                  readableNumber(b.position()[ax]);
         Theme::drawText(coordinate.c_str(),
-                        x, TOP_H + 352 + static_cast<int>(ax) * 24, 16, Theme::text);
+                        x, top + 352 + static_cast<int>(ax) * 24, 16, Theme::text);
     }
-    int velocityY = TOP_H + 360 + static_cast<int>(b.position().dimension()) * 24;
+    int velocityY = top + 360 + static_cast<int>(b.position().dimension()) * 24;
     Theme::drawText(TextFormat("СКОРОСТЬ, %s", (ViewSettings::kilometersPerHour() ? "км/ч" : "м/с")), x, velocityY,
                     14, Theme::accent);
     for (std::size_t ax = 0; ax < b.velocity().dimension(); ++ax) {
@@ -632,30 +638,92 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
         Theme::drawText(component.c_str(),
                         x, velocityY + 26 + static_cast<int>(ax) * 24, 16, Theme::text);
     }
-    int changeY = velocityY + 34 + static_cast<int>(b.velocity().dimension()) * 24;
-    DrawLine(x, changeY - 5, GetScreenWidth() - 18, changeY - 5, Theme::border);
-    if (readout != nullptr && readout->valid) {
-        std::string period = "ИЗМЕНЕНИЯ ЗА " + readableNumber(readout->interval) + " ед. времени";
-        Theme::drawText(period.c_str(), x, changeY + 4, 14, Theme::accent);
-        std::string moved = "Смещение: " + readableNumber(readout->displacement) + " ед. сцены";
-        std::string delta = "Изм. скорости: " +
-            readableNumber(DisplayUnits::speedValue(readout->speedChange, ViewSettings::kilometersPerHour())) +
-            (ViewSettings::kilometersPerHour() ? " км/ч" : " м/с");
-        std::string a = "Ускорение: " +
-            readableNumber(DisplayUnits::speedValue(readout->a, ViewSettings::kilometersPerHour())) +
-            (ViewSettings::kilometersPerHour() ? " км/ч" : " м/с") + " / ед.";
-        Theme::fitText(moved.c_str(),
-                       {static_cast<float>(x), static_cast<float>(changeY + 28),
-                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
-        Theme::fitText(delta.c_str(),
-                       {static_cast<float>(x), static_cast<float>(changeY + 51),
-                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
-        Theme::fitText(a.c_str(),
-                       {static_cast<float>(x), static_cast<float>(changeY + 74),
-                        static_cast<float>(PANEL_W - 36), 22}, 15, Theme::text);
+    int y = velocityY + 92;
+    auto line = [&](const std::string& text, Color col = Theme::text) {
+        Theme::fitText(text.c_str(), {static_cast<float>(x), static_cast<float>(y),
+                       PANEL_W - 40.0f, 22}, 14, col);
+        y += 24;
+    };
+    auto n = [](double val) { return readableNumber(val); };
+    auto vectorText = [&](const VectorND& v) { return "(" + n(v[0]) + "; " + n(v[1]) + ")"; };
+    DrawLine(x, y - 8, GetScreenWidth() - 18, y - 8, Theme::border);
+    line("РАСЧЁТ ОДНОГО ШАГА", Theme::accent);
+    line("Числа ниже — в единицах модели", Theme::muted);
+    if (!readout || !readout->valid) {
+        line("Запустите время, чтобы увидеть расчёт", Theme::muted);
     } else {
-        Theme::drawText("ИЗМЕНЕНИЯ ПАРАМЕТРОВ", x, changeY + 4, 14, Theme::accent);
-        Theme::drawText("Ожидание расчёта...", x, changeY + 28, 15, Theme::muted);
+        const auto& ir = *readout;
+        line("t = " + n(ir.t) + "; h = " + n(ir.dt));
+        line("Снимок обновляется каждые 0,5 с", Theme::muted);
+        line("ПРИТЯЖЕНИЕ В ПЛОСКОЙ МОДЕЛИ", Theme::accent);
+        line("a_j = G * M_j * dr / max(r*r; 1)");
+        line("dr = p_j - p; r*r = dr.x*dr.x + dr.y*dr.y");
+        line("При r < 1 сила сглажена", Theme::muted);
+        if (ir.source >= 0) {
+            line("Наибольший вклад: тело " + std::to_string(ir.source + 1), Theme::muted);
+            line("G = " + n(ir.gc) + "; M_j = " + n(ir.sourceMass));
+            line("dr = " + vectorText(ir.df));
+            line("r*r = " + n(ir.df.squaredNorm()));
+            double denominator = std::max(ir.df.squaredNorm(), 1.0);
+            for (int ax = 0; ax < 2; ++ax) {
+                line(std::string("a_j.") + "XY"[ax] + " = " + n(ir.gc) + " * " + n(ir.sourceMass));
+                line("  * (" + n(ir.df[ax]) + ") / " + n(denominator) + " = " + n(ir.pairAcceleration[ax]));
+            }
+        } else {
+            line("Других тел нет: a = (0; 0)", Theme::muted);
+        }
+        line("a = сумма вкладов всех тел");
+        line("a0 = " + vectorText(ir.as[0]));
+        line("F = m * a; m = " + n(ir.m));
+        for (int ax = 0; ax < 2; ++ax) {
+            line(std::string("F.") + "XY"[ax] + " = " + n(ir.m) + " * (" + n(ir.as[0][ax]) + ")");
+            line("  = " + n(ir.m * ir.as[0][ax]));
+        }
+        line(ir.stages == 1 ? "МЕТОД ЭЙЛЕРА" : ir.stages == 2 ?
+             "МЕТОД ВЕРЛЕ" : "МЕТОД РУНГЕ-КУТТЫ", Theme::accent);
+        VectorND v = ir.v0;
+        VectorND a = ir.as[0];
+        if (ir.stages == 4) {
+            line("k = (v; a) — производные состояния");
+            line("k1 = f(s0); k2 = f(s0 + k1*h/2)");
+            line("k3 = f(s0 + k2*h/2); k4 = f(s0 + k3*h)");
+            for (int stage = 0; stage < 4; ++stage) {
+                line("k" + std::to_string(stage + 1) + ": v = " + vectorText(ir.vs[stage]));
+                line("      a = " + vectorText(ir.as[stage]));
+            }
+            line("v* = (v1 + 2*v2 + 2*v3 + v4) / 6");
+            line("a* = (a1 + 2*a2 + 2*a3 + a4) / 6");
+            v = (ir.vs[0] + ir.vs[1]*2 + ir.vs[2]*2 + ir.vs[3]) * (1.0/6);
+            a = (ir.as[0] + ir.as[1]*2 + ir.as[2]*2 + ir.as[3]) * (1.0/6);
+            line("v* = " + vectorText(v));
+            line("a* = " + vectorText(a));
+        } else if (ir.stages == 2) {
+            line("a1 — ускорение в новом положении");
+            line("a1 = " + vectorText(ir.as[1]));
+        }
+        line(ir.stages == 2 ? "p1 = p0 + v0*h + a0*h*h/2" :
+             ir.stages == 4 ? "p1 = p0 + v* * h" : "p1 = p0 + v0*h");
+        for (int ax = 0; ax < 2; ++ax) {
+            line(std::string("p1.") + "XY"[ax] + " = " + n(ir.p0[ax]) + " + (" + n(v[ax]) + ") * " + n(ir.dt));
+            line((ir.stages == 2 ? "  + (" + n(ir.as[0][ax]) + ") * " + n(ir.dt) + " * " + n(ir.dt) + " / 2" : "")
+                 + " = " + n(ir.p1[ax]));
+        }
+        line(ir.stages == 2 ? "v1 = v0 + (a0 + a1)*h/2" :
+             ir.stages == 4 ? "v1 = v0 + a* * h" : "v1 = v0 + a0*h");
+        for (int ax = 0; ax < 2; ++ax) {
+            line(std::string("v1.") + "XY"[ax] + " = " + n(ir.v0[ax]) + " + (" + n(a[ax]) +
+                 (ir.stages == 2 ? " + " + n(ir.as[1][ax]) : "") + ")");
+            line("  * " + n(ir.dt) + (ir.stages == 2 ? " / 2" : "") + " = " + n(ir.v1[ax]));
+        }
+    }
+    ph = y + ps - TOP_H - 52 + 16;
+    EndScissorMode();
+    int viewport = GetScreenHeight() - TOP_H - 52;
+    ps = std::clamp(ps, 0, std::max(0, ph - viewport));
+    if (ph > viewport) {
+        int height = std::max(20, viewport * viewport / ph);
+        int offset = ps * (viewport - height) / (ph - viewport);
+        DrawRectangle(GetScreenWidth() - 5, TOP_H + 52 + offset, 3, height, Theme::accent);
     }
 }
 
@@ -713,7 +781,7 @@ void Renderer::draw(const Simulation& sim, const char* mn,
                     int bi, const char* mi, bool isMi,
                     const std::vector<VectorND>* launchVelocities,
                     double timeScale, const IntegrationReadout* readout,
-                    const char* sceneName) const {
+                    const char* sceneName) {
     BeginDrawing();
     ClearBackground(Theme::background);
     DrawRectangleGradientV(GROUP_W, TOP_H,

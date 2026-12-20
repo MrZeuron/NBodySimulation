@@ -12,6 +12,14 @@ static std::vector<CelestialBody> snapshotOf(
     return snapshot;
 }
 
+static std::vector<std::unique_ptr<CelestialBody>> copyBodies(
+    const std::vector<std::unique_ptr<CelestialBody>>& bs) {
+    std::vector<std::unique_ptr<CelestialBody>> copies;
+    copies.reserve(bs.size());
+    for (const auto& b : bs) copies.push_back(b->clone());
+    return copies;
+}
+
 Simulation::Simulation(const std::vector<CelestialBody>& b0,
                        const GravityModel& gravity, const Integrator& integrator,
                        double dt)
@@ -46,11 +54,7 @@ Simulation::Simulation(const std::vector<const CelestialBody*>& b0,
 }
 
 std::vector<CelestialBody> Simulation::bodies() const {
-    std::vector<CelestialBody> snapshot;
-    for (std::size_t i = 0; i < bs1.size(); ++i) {
-        snapshot.push_back(*bs1[i]);
-    }
-    return snapshot;
+    return snapshotOf(bs1);
 }
 
 const CelestialBody& Simulation::body(std::size_t ix) const {
@@ -120,18 +124,14 @@ void Simulation::setIntegrator(const Integrator& integrator) {
 }
 
 void Simulation::addBody(const CelestialBody& b) {
-    std::vector<std::unique_ptr<CelestialBody>> current;
-    for (std::size_t i = 0; i < bs1.size(); ++i) current.push_back(bs1[i]->clone());
+    auto current = copyBodies(bs1);
     current.push_back(b.clone());
     mergeCollisions(current);
     std::vector<CelestialBody> currentSnapshot = snapshotOf(current);
     requireValidBodies(currentSnapshot);
     energyOf(currentSnapshot);
 
-    std::vector<std::unique_ptr<CelestialBody>> initial;
-    for (std::size_t i = 0; i < bs0.size(); ++i) {
-        initial.push_back(bs0[i]->clone());
-    }
+    auto initial = copyBodies(bs0);
     initial.push_back(b.clone());
     mergeCollisions(initial);
     std::vector<CelestialBody> initialSnapshot = snapshotOf(initial);
@@ -142,36 +142,31 @@ void Simulation::addBody(const CelestialBody& b) {
     e0 = energy;
 }
 
-void Simulation::setBodyMass(std::size_t ix, double m) {
-    if (ix >= bs1.size()) throw std::out_of_range("Body index is out of range");
-    std::vector<std::unique_ptr<CelestialBody>> changed;
-    for (std::size_t i = 0; i < bs1.size(); ++i) changed.push_back(bs1[i]->clone());
-    changed[ix]->setMass(m);
-    double energy = energyOf(snapshotOf(changed));
-    std::vector<std::unique_ptr<CelestialBody>> initial;
-    for (std::size_t i = 0; i < changed.size(); ++i) initial.push_back(changed[i]->clone());
-    bs1.swap(changed);
+void Simulation::replaceBodies(std::vector<std::unique_ptr<CelestialBody>> bs) {
+    double energy = energyOf(snapshotOf(bs));
+    auto initial = copyBodies(bs);
+    bs1.swap(bs);
     bs0.swap(initial);
     e0 = energy;
+}
+
+void Simulation::setBodyMass(std::size_t ix, double m) {
+    body(ix); // Проверка индекса до копирования и изменения состояния.
+    auto changed = copyBodies(bs1);
+    changed[ix]->setMass(m);
+    replaceBodies(std::move(changed));
 }
 
 void Simulation::removeBody(std::size_t ix) {
-    if (ix >= bs1.size()) throw std::out_of_range("Body index is out of range");
-    std::vector<std::unique_ptr<CelestialBody>> changed;
-    for (std::size_t i = 0; i < bs1.size(); ++i) {
-        if (i != ix) changed.push_back(bs1[i]->clone());
-    }
-    double energy = energyOf(snapshotOf(changed));
-    std::vector<std::unique_ptr<CelestialBody>> initial;
-    for (std::size_t i = 0; i < changed.size(); ++i) initial.push_back(changed[i]->clone());
-    bs1.swap(changed);
-    bs0.swap(initial);
-    e0 = energy;
+    body(ix);
+    auto changed = copyBodies(bs1);
+    changed.erase(changed.begin() + ix);
+    replaceBodies(std::move(changed));
 }
 
-void Simulation::step() {
+void Simulation::step(IntegrationReadout* readout) {
     std::vector<CelestialBody> updated =
-        it->step(bodies(), *gm, dt);
+        it->step(bodies(), *gm, dt, readout);
     if (updated.size() != bs1.size()) {
         throw std::invalid_argument("Integrator changed body count");
     }
@@ -195,6 +190,10 @@ void Simulation::step() {
     std::vector<CelestialBody> nextSnapshot = snapshotOf(nextBodies);
     requireValidBodies(nextSnapshot);
     energyOf(nextSnapshot);
+    if (readout) {
+        readout->valid = readout->valid && nextBodies.size() == bs1.size();
+        readout->t = nextTime;
+    }
     bs1.swap(nextBodies);
     t1 = nextTime;
 }
@@ -221,10 +220,7 @@ void Simulation::mergeCollisions(
 }
 
 void Simulation::reset() {
-    std::vector<std::unique_ptr<CelestialBody>> restored;
-    for (std::size_t i = 0; i < bs0.size(); ++i) {
-        restored.push_back(bs0[i]->clone());
-    }
+    auto restored = copyBodies(bs0);
     bs1.swap(restored);
     t1 = 0.0;
 }

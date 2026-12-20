@@ -3,8 +3,13 @@
 
 class Meteoroid : public SmallBody {
 public:
-    Meteoroid(double m, const VectorND& p, const VectorND& v);
-    Appearance appearance() const override;
-    const char* typeName() const override;
-    std::unique_ptr<CelestialBody> clone() const override;
+    using SmallBody::SmallBody;
+
+    Appearance appearance() const override {
+        return {'t', {135, 125, 120}, 0.06, 0.0, SurfaceStyle::Irregular};
+    }
+    const char* typeName() const override { return "Meteoroid"; }
+    std::unique_ptr<CelestialBody> clone() const override {
+        return std::make_unique<Meteoroid>(*this);
+    }
 };

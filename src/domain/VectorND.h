@@ -9,11 +9,11 @@ public:
     explicit VectorND(std::size_t d);
     VectorND(std::size_t d, double val);
 
-    static VectorND zero2();
+    static VectorND zero2() { return VectorND(2); }
 
-    std::size_t dimension() const;
-    double& operator[](std::size_t ix);
-    double operator[](std::size_t ix) const;
+    std::size_t dimension() const { return cs.size(); }
+    double& operator[](std::size_t ix) { return cs.at(ix); }
+    double operator[](std::size_t ix) const { return cs.at(ix); }
 
     VectorND operator+(const VectorND& o) const;
     VectorND operator-(const VectorND& o) const;
@@ -27,8 +27,4 @@ public:
 
 private:
     std::array<double, 2> cs;
-    std::size_t d1;
-
-    void requireValidDimension(std::size_t d) const;
-    void requireMatchingDimension(const VectorND& o) const;
 };
