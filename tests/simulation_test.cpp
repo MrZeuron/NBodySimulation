@@ -69,15 +69,15 @@ int main() {
     Simulation sim(bs, gravity3, euler, 0.1);
 
     require(sim.time() == 0.0, "initial simulation time is incorrect");
-    require(std::abs(sim.initialEnergy() - std::log(2.0)) < 1e-12,
+    require(std::abs(sim.initialEnergy() + 0.5) < 1e-12,
             "initial energy is incorrect");
-    require(std::abs(sim.totalEnergy() - std::log(2.0)) < 1e-12,
+    require(std::abs(sim.totalEnergy() + 0.5) < 1e-12,
             "current energy is incorrect");
 
     sim.step();
     require(std::abs(sim.time() - 0.1) < 1e-12,
             "simulation time was not advanced");
-    require(std::abs(sim.bodies()[0].velocity()[0] - 0.05) < 1e-12,
+    require(std::abs(sim.bodies()[0].velocity()[0] - 0.025) < 1e-12,
             "Euler step did not update the first velocity");
     require(bs[0].velocity()[0] == 0.0,
             "simulation changed the input bodies");
@@ -117,7 +117,7 @@ int main() {
     Gravity2D gravity2(1.0);
     RK4Integrator rk4;
     Simulation simulation2(bodies2, gravity2, rk4, 0.1);
-    require(std::abs(simulation2.initialEnergy() - std::log(2.0)) < 1e-12,
+    require(std::abs(simulation2.initialEnergy() + 0.5) < 1e-12,
             "2D initial energy is incorrect");
     simulation2.step();
     require(simulation2.bodies()[0].velocity()[1] > 0.0,

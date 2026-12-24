@@ -36,6 +36,7 @@ AppController::AppController()
       isRun(true), isExit(false) {
     std::vector<const CelestialBody*> empty;
     sim = std::make_unique<Simulation>(empty, g2, ver, 0.02);
+    ren.setLaboratory(&lab);
 }
 
 AppController::AppController(const SceneData& scene) : AppController() {
@@ -43,6 +44,7 @@ AppController::AppController(const SceneData& scene) : AppController() {
     std::vector<const CelestialBody*> refs;
     for (const auto& b : bodies) refs.push_back(b.get());
     sim = std::make_unique<Simulation>(refs, g2, ver, 0.02);
+    lab.restore(scene.drawings, scene.notes);
     for (const auto& b : bodies) vLaunch.push_back(b->velocity());
     ren.focusScene(*sim);
     ren.record(*sim);
@@ -91,6 +93,8 @@ void AppController::handleKey(char key) {
         ren.clearTrails();
         ren.record(*sim);
         vLaunch.clear();
+        for (const auto& b : sim->bodies()) vLaunch.push_back(b.velocity());
+        lab.cancelDrawing();
         msg.clear();
         break;
     case '1':
@@ -173,13 +177,42 @@ void AppController::handleMassInput() {
 
 void AppController::saveScene() {
     try {
-        SceneLibrary::save(SceneLibrary::snapshot(*sim, sceneName));
+        auto scene = SceneLibrary::snapshot(*sim, sceneName);
+        scene.drawings = lab.board.items();
+        scene.notes = lab.notes.text;
+        SceneLibrary::save(scene);
         msg = "Проект сохранён в разделе «Сцены»";
         isSaving = false;
     } catch (const std::exception&) {
         msg = "Не удалось сохранить проект";
         isSaving = false;
     }
+}
+
+void AppController::handleLabCommand() {
+    if (lab.command == LabCommand::None || isObs) return;
+    LabCommand command = lab.command;
+    lab.command = LabCommand::None;
+    try {
+        if (command == LabCommand::ApplyParameters) {
+            if (bi < 0 || static_cast<std::size_t>(bi) >= sim->bodyCount()) return;
+            double m = 0;
+            VectorND p(2), v(2);
+            lab.parameters(m, p, v);
+            sim->setBodyParameters(static_cast<std::size_t>(bi), m, p, v);
+            msg = "Начальные условия применены. Закройте панель и запустите опыт";
+        } else {
+            sim->captureInitialState();
+            msg = "Текущее состояние назначено началом опыта";
+        }
+        isPause = true;
+        sb = 0;
+        ir.valid = false;
+        vLaunch.clear();
+        for (const auto& b : sim->bodies()) vLaunch.push_back(b.velocity());
+        ren.clearTrails();
+        ren.record(*sim);
+    } catch (const std::exception& e) { msg = e.what(); }
 }
 
 void AppController::handleSaveInput() {
@@ -421,13 +454,24 @@ void AppController::run(int frameLimit) {
     if (ownsWindow) Theme::loadFont();
     SetTargetFPS(30);
     int frame = 0;
+    if (frameLimit == 0) isPause = true;
     try {
         while (isRun && !WindowShouldClose() &&
                (frameLimit == 0 || frame < frameLimit)) {
             if (frameLimit == 0) {
                 bool modalFrame = isSaving;
+                bool wasTyping = lab.textFocused();
+                bool headerClick = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && GetMouseY() < 64;
+                bool labInput = !isSaving && !isMi && !headerClick && lab.handle(ren, *sim, bi, isObs);
+                if (!lab.message.empty()) msg = lab.message;
+                handleLabCommand();
+                if (lab.blocksPhysics() && !isObs) isPause = true;
+                if (labInput && (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) ||
+                                 IsMouseButtonReleased(MOUSE_BUTTON_LEFT))) isPlace = false;
                 if (isSaving) handleSaveInput();
                 else if (isMi) handleMassInput();
+                else if (labInput && (wasTyping || lab.textFocused() || IsKeyPressed(KEY_ESCAPE) ||
+                                     IsKeyPressed(KEY_B) || IsKeyPressed(KEY_F1))) { while (GetKeyPressed() != 0) {} }
                 else {
                     int key = GetKeyPressed();
                     while (key != 0) {
@@ -462,8 +506,8 @@ void AppController::run(int frameLimit) {
                     }
                 }
                 if (!modalFrame && !isSaving) {
-                    handleMouse();
-                    handleMovement();
+                    if (!labInput) handleMouse();
+                    if (!lab.textFocused() && !wasTyping) handleMovement();
                 }
             }
             if (!isRun) break;
@@ -473,7 +517,7 @@ void AppController::run(int frameLimit) {
                            bi, mi.c_str(), isMi,
                            &vLaunch, ts, &ir,
                            isSaving ? sceneName.c_str() : nullptr);
-            if (!isPause && !isSaving && sim->bodyCount() > 0) {
+            if (!isPause && !isSaving && (!lab.blocksPhysics() || isObs) && sim->bodyCount() > 0) {
                 try {
                     sb += 5.0 * ts;
                     int steps = static_cast<int>(sb + 1e-9);

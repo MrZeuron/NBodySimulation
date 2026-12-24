@@ -4,9 +4,13 @@
 #include <raylib.h>
 #include <vector>
 
+class Laboratory;
+
 class Renderer {
 public:
     Renderer();
+    void setLaboratory(Laboratory* laboratory) { lab = laboratory; }
+    Camera2D viewCamera() const { return camera2D(); }
     void setScale(double scale);
     double scale() const;
     void resetCamera();
@@ -43,6 +47,7 @@ public:
               const char* sceneName = nullptr);
 
 private:
+    Laboratory* lab = nullptr;
     static const int PANEL_W = 370;
     static const int GROUP_W = 190;
     static const int TOP_H = 64;
@@ -50,6 +55,7 @@ private:
     double sc;
     Vector2 c2;
     std::vector<std::vector<VectorND>> tr;
+    std::size_t trailFrame = 0, trailStride = 1;
     std::vector<bool> eg;
     int cs = 0;
     int ps = 0;
@@ -77,7 +83,7 @@ private:
                          const char* mi, bool isMi,
                          bool isObs,
                          const IntegrationReadout* readout);
-    void drawLeftFooter(bool isPause, bool isObs) const;
+    void drawLeftFooter(bool isPause, bool isObs, bool isStart) const;
     void drawInfo(const Simulation& sim, const char* mn,
                   bool isPause,
                   bool isObs,

@@ -124,6 +124,7 @@ void Simulation::setIntegrator(const Integrator& integrator) {
 }
 
 void Simulation::addBody(const CelestialBody& b) {
+    if (bs1.size() >= 256) throw std::invalid_argument("Достигнут предел: 256 тел");
     auto current = copyBodies(bs1);
     current.push_back(b.clone());
     mergeCollisions(current);
@@ -155,6 +156,33 @@ void Simulation::setBodyMass(std::size_t ix, double m) {
     auto changed = copyBodies(bs1);
     changed[ix]->setMass(m);
     replaceBodies(std::move(changed));
+}
+
+void Simulation::setBodyParameters(std::size_t ix, double m,
+                                    const VectorND& p, const VectorND& v) {
+    body(ix);
+    auto changed = copyBodies(bs1);
+    changed[ix]->setMass(m);
+    changed[ix]->setState(p, v);
+    // Ошибка ввода не должна ни перемещать тело, ни менять начальные условия.
+    for (std::size_t i = 0; i < changed.size(); ++i) {
+        if (i == ix) continue;
+        double contact = changed[i]->appearance().r + changed[ix]->appearance().r;
+        if ((changed[i]->position() - p).norm() <= contact) {
+            throw std::invalid_argument("Тела пересекаются: увеличьте расстояние");
+        }
+    }
+    requireValidBodies(snapshotOf(changed));
+    replaceBodies(std::move(changed));
+    t1 = 0;
+}
+
+void Simulation::captureInitialState() {
+    auto initial = copyBodies(bs1);
+    double energy = energyOf(bodies());
+    bs0.swap(initial);
+    e0 = energy;
+    t1 = 0;
 }
 
 void Simulation::removeBody(std::size_t ix) {

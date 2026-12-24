@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <fstream>
 
 int main() {
     std::vector<SceneData> presets = SceneLibrary::presets();
@@ -20,7 +21,8 @@ int main() {
     if (sim.bodyCount() != 5) throw std::runtime_error("Incomplete orbit scene");
     double minR[3] = {1e9, 1e9, 1e9};
     double maxR[3] = {0, 0, 0};
-    for (int step = 0; step < 120000; ++step) {
+    // Больше полного оборота звезды вокруг чёрной дыры в ньютоновской модели.
+    for (int step = 0; step < 400000; ++step) {
         sim.step();
         if (sim.bodyCount() != 5) throw std::runtime_error("Prepared bodies collided");
         double binaryDistance = (sim.body(1).position() - sim.body(0).position()).norm();
@@ -42,6 +44,10 @@ int main() {
         throw std::runtime_error("Planet left its orbital region");
     }
     SceneData copy = SceneLibrary::snapshot(sim, "Тестовая сцена");
+    VectorND first(2), last(2); last[0] = 4; last[1] = 3;
+    copy.drawings.push_back({DrawingTool::Ruler, {first, last}});
+    copy.drawings.push_back({DrawingTool::Circle, {first, last}});
+    copy.notes = "Расчёт\n v = sqrt(G*M/r)\n\"Проверка\" \\";
     std::vector<std::filesystem::path> before = SceneLibrary::savedFiles();
     SceneLibrary::save(copy);
     std::vector<std::filesystem::path> after = SceneLibrary::savedFiles();
@@ -56,6 +62,25 @@ int main() {
     if (loaded.n != copy.n || loaded.bs.size() != copy.bs.size()) {
         throw std::runtime_error("Round trip lost scene data");
     }
+    if (loaded.notes != copy.notes || loaded.drawings.size() != copy.drawings.size() ||
+        loaded.drawings[0].tool != DrawingTool::Ruler || loaded.drawings[0].ps[1][1] != 3) {
+        throw std::runtime_error("Round trip lost notebook or constructions");
+    }
+    // Старые проекты читаются, некорректные данные новой версии отвергаются.
+    const auto legacy = SceneLibrary::directory() / "legacy-test.scene";
+    {
+        std::ofstream out(legacy);
+        out << "SIMSCENE 1\n\"Legacy\"\n0\n";
+    }
+    if (!SceneLibrary::load(legacy).bs.empty()) throw std::runtime_error("Legacy scene failed");
+    {
+        std::ofstream out(legacy);
+        out << "SIMSCENE 2\n\"Broken\"\n0\n\"Notes\"\n1\n3 999999999\n";
+    }
+    bool rejected = false;
+    try { SceneLibrary::load(legacy); } catch (const std::exception&) { rejected = true; }
+    std::filesystem::remove(legacy);
+    if (!rejected) throw std::runtime_error("Unbounded drawing data was accepted");
     for (std::size_t ix = 0; ix < copy.bs.size(); ++ix) {
         if (loaded.bs[ix].k != copy.bs[ix].k || loaded.bs[ix].m != copy.bs[ix].m ||
             loaded.bs[ix].x != copy.bs[ix].x || loaded.bs[ix].y != copy.bs[ix].y ||

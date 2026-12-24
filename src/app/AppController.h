@@ -7,6 +7,7 @@
 #include "../domain/BodyCatalog.h"
 #include "../visualization/Renderer.h"
 #include "SceneLibrary.h"
+#include "../lab/Laboratory.h"
 #include <string>
 #include <vector>
 
@@ -30,6 +31,7 @@ private:
     const char* mn;
     std::unique_ptr<Simulation> sim;
     Renderer ren;
+    Laboratory lab;
     int k1;
     int bi;
     bool isPlace;
@@ -59,4 +61,5 @@ private:
     void toggleObserverMode();
     void handleSaveInput();
     void saveScene();
+    void handleLabCommand();
 };

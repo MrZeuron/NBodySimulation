@@ -118,7 +118,7 @@ void checkReadout(const Integrator& integrator, int stages) {
     }
     require((p1 - ir.p1).norm() < 1e-12 && (v1 - ir.v1).norm() < 1e-12,
             "displayed integration formulas disagree with the actual step");
-    VectorND pair = ir.df * (ir.gc * ir.sourceMass / std::max(ir.df.squaredNorm(), 1.0));
+    VectorND pair = ir.df * (ir.gc * ir.sourceMass / std::pow(std::max(ir.df.norm(), 1.0), 3));
     require((pair - ir.pairAcceleration).norm() < 1e-12,
             "displayed pair force disagrees with the gravity model");
     for (std::size_t ix = 0; ix < bs.size(); ++ix) {
