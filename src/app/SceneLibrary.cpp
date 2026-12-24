@@ -10,7 +10,7 @@
 
 namespace {
 constexpr std::size_t MAX_BODIES = 256;
-constexpr std::size_t MAX_SCENE_BYTES = 131072;
+constexpr std::size_t MAX_SCENE_BYTES = 8 * 1024 * 1024;
 
 bool validText(const std::string& n, std::size_t limit) {
     if (n.size() > limit) return false;
@@ -25,6 +25,12 @@ void validate(const SceneData& scene) {
         scene.bs.size() > MAX_BODIES) {
         throw std::invalid_argument("Invalid scene name or body count");
     }
+    if (scene.notes.size() > 32000) throw std::invalid_argument("Notebook is too large");
+    for (unsigned char ch : scene.notes) {
+        if ((ch < 32 && ch != '\n' && ch != '\t') || ch == 127) throw std::invalid_argument("Invalid notebook text");
+    }
+    DrawingBoard board;
+    board.restore(scene.drawings);
     for (const SceneBody& b : scene.bs) {
         if (b.k < 0 || b.k >= bodyTypeCount() || !std::isfinite(b.m) || b.m <= 0 ||
             !std::isfinite(b.x) || !std::isfinite(b.y) ||
@@ -48,7 +54,8 @@ SceneData blackHoleSystem() {
     constexpr double massStar = 1.0;
     constexpr double distance = 120.0;
     constexpr double gravity = 0.2;
-    const double omega = std::sqrt(gravity * (massHole + massStar)) / distance;
+    const double omega = std::sqrt(gravity * (massHole + massStar) /
+                                   (distance * distance * distance));
     const double holeX = -distance * massStar / (massHole + massStar);
     const double starX = distance * massHole / (massHole + massStar);
     const double holeVy = omega * holeX;
@@ -62,7 +69,7 @@ SceneData blackHoleSystem() {
     for (int ix = 0; ix < 3; ++ix) {
         const double r = radii[ix];
         const double angle = angles[ix];
-        const double speed = std::sqrt(gravity * massStar);
+        const double speed = std::sqrt(gravity * (massStar + bodyOption(kinds[ix]).m) / r);
         scene.bs.push_back({kinds[ix], bodyOption(kinds[ix]).m,
                             starX + r * std::cos(angle), r * std::sin(angle),
                             -speed * std::sin(angle), starVy + speed * std::cos(angle),
@@ -77,12 +84,12 @@ std::vector<SceneData> SceneLibrary::presets() {
         blackHoleSystem(),
         {"Звезда и две планеты", {
             {4, 1.0, 0, 0, 0, 0, "Звезда"},
-            {0, 0.000003, 5, 0, 0, std::sqrt(0.2), "Внутренняя"},
-            {1, 0.001, -9, 0, 0, -std::sqrt(0.2), "Внешняя"}
+            {0, 0.000003, 5, 0, 0, std::sqrt(0.2 / 5), "Внутренняя"},
+            {1, 0.001, -9, 0, 0, -std::sqrt(0.2 / 9), "Внешняя"}
         }},
         {"Двойная звезда", {
-            {3, 0.2, -6, 0, 0, -std::sqrt(0.2 * 0.4) / 2, "Красный карлик"},
-            {3, 0.2, 6, 0, 0, std::sqrt(0.2 * 0.4) / 2, "Красный карлик"}
+            {3, 0.2, -6, 0, 0, -std::sqrt(0.2 * 0.4 / 12) / 2, "Красный карлик"},
+            {3, 0.2, 6, 0, 0, std::sqrt(0.2 * 0.4 / 12) / 2, "Красный карлик"}
         }}
     };
 }
@@ -133,11 +140,17 @@ void SceneLibrary::save(const SceneData& scene) {
     }
     std::ofstream out(path, std::ios::binary);
     if (!out) throw std::runtime_error("Cannot create scene file");
-    out << "SIMSCENE 1\n" << std::quoted(scene.n) << '\n' << scene.bs.size() << '\n';
+    out << "SIMSCENE 2\n" << std::quoted(scene.n) << '\n' << scene.bs.size() << '\n';
     out << std::setprecision(std::numeric_limits<double>::max_digits10);
     for (const SceneBody& b : scene.bs) {
         out << b.k << ' ' << b.m << ' ' << b.x << ' ' << b.y << ' '
             << b.vx << ' ' << b.vy << ' ' << std::quoted(b.n) << '\n';
+    }
+    out << std::quoted(scene.notes) << '\n' << scene.drawings.size() << '\n';
+    for (const auto& d : scene.drawings) {
+        out << static_cast<int>(d.tool) << ' ' << d.ps.size();
+        for (const auto& p : d.ps) out << ' ' << p[0] << ' ' << p[1];
+        out << '\n';
     }
     out.close();
     if (!out) {
@@ -153,7 +166,7 @@ SceneData SceneLibrary::load(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     std::string magic;
     int version = 0;
-    if (!(in >> magic >> version) || magic != "SIMSCENE" || version != 1) {
+    if (!(in >> magic >> version) || magic != "SIMSCENE" || (version != 1 && version != 2)) {
         throw std::invalid_argument("Unsupported scene format");
     }
     SceneData scene;
@@ -168,6 +181,28 @@ SceneData SceneLibrary::load(const std::filesystem::path& path) {
         }
         scene.bs.push_back(b);
     }
+    if (version == 2) {
+        std::size_t count = 0, total = 0;
+        if (!(in >> std::quoted(scene.notes) >> count) || count > DrawingBoard::MAX_DRAWINGS) {
+            throw std::invalid_argument("Invalid laboratory data");
+        }
+        for (std::size_t ix = 0; ix < count; ++ix) {
+            int kind = 0;
+            std::size_t points = 0;
+            if (!(in >> kind >> points) || points > DrawingBoard::MAX_POINTS ||
+                total + points > DrawingBoard::MAX_POINTS) throw std::invalid_argument("Invalid construction size");
+            total += points;
+            Construction d{static_cast<DrawingTool>(kind), {}};
+            for (std::size_t j = 0; j < points; ++j) {
+                VectorND p(2);
+                if (!(in >> p[0] >> p[1])) throw std::invalid_argument("Invalid construction point");
+                d.ps.push_back(p);
+            }
+            scene.drawings.push_back(std::move(d));
+        }
+    }
+    in >> std::ws;
+    if (!in.eof()) throw std::invalid_argument("Unexpected data after scene");
     validate(scene);
     return scene;
 }

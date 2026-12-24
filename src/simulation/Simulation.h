@@ -31,6 +31,8 @@ public:
     void setIntegrator(const Integrator& integrator);
     void addBody(const CelestialBody& b);
     void setBodyMass(std::size_t ix, double m);
+    void setBodyParameters(std::size_t ix, double m, const VectorND& p, const VectorND& v);
+    void captureInitialState();
     void removeBody(std::size_t ix);
     void step(IntegrationReadout* readout = nullptr);
     void reset();

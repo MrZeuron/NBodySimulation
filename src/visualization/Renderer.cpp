@@ -3,6 +3,7 @@
 #include "NumberFormat.h"
 #include "ViewSettings.h"
 #include "../domain/BodyCatalog.h"
+#include "../lab/Laboratory.h"
 #include <raylib.h>
 #include <algorithm>
 #include <cmath>
@@ -83,15 +84,28 @@ void Renderer::moveCamera(double fw, double rt, double s, double sm) {
 
 void Renderer::clearTrails() {
     tr.clear();
+    trailFrame = 0;
+    trailStride = 1;
 }
 
 void Renderer::record(const Simulation& sim) {
+    if (trailFrame++ % trailStride != 0) return;
     tr.resize(sim.bodyCount());
+    std::size_t limit = std::min<std::size_t>(8192, 65536 / std::max<std::size_t>(1, tr.size()));
+    bool compact = false;
     for (std::size_t i = 0; i < tr.size(); ++i) {
-        tr[i].push_back(sim.body(i).position());
-        if (tr[i].size() > 100) {
-            tr[i].erase(tr[i].begin());
+        if (tr[i].empty() || (tr[i].back() - sim.body(i).position()).squaredNorm() > 1e-18) {
+            tr[i].push_back(sim.body(i).position());
         }
+        compact = compact || tr[i].size() >= limit;
+    }
+    if (compact) {
+        for (auto& points : tr) {
+            if (points.size() < 2) continue;
+            for (std::size_t ix = 0; ix < points.size() / 2; ++ix) points[ix] = points[ix * 2];
+            points.erase(points.begin() + points.size() / 2, points.end());
+        }
+        trailStride *= 2;
     }
 }
 
@@ -327,7 +341,7 @@ void Renderer::drawTrails() const {
                         static_cast<float>(tr[i][j - 1][1])},
                        {static_cast<float>(tr[i][j][0]),
                         static_cast<float>(tr[i][j][1])},
-                       1.0f / camera2D().zoom, Theme::trail);
+                       1.8f / camera2D().zoom, {190, 74, 89, 215});
         }
     }
 }
@@ -549,7 +563,11 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
     Theme::surface(left, TOP_H, PANEL_W, GetScreenHeight() - TOP_H);
     DrawLine(left, TOP_H, left, GetScreenHeight(), Theme::border);
     Theme::drawText("СВОЙСТВА ТЕЛА", x, TOP_H + 18, 18, Theme::text);
-    if (bi >= 0) Theme::drawText("Прокрутка", x + 248, TOP_H + 23, 12, Theme::muted);
+    if (bi >= 0 && lab) {
+        Rectangle edit{static_cast<float>(left + 210), 78, 144, 28};
+        Theme::button(edit, false, !isObs);
+        Theme::centeredText("ПАРАМЕТРЫ", edit, 13, Theme::text);
+    }
     DrawLine(x, TOP_H + 51, GetScreenWidth() - 18, TOP_H + 51, Theme::border);
     if (bi < 0 || static_cast<std::size_t>(bi) >= sim.bodyCount()) {
         Rectangle hint = {static_cast<float>(x), static_cast<float>(TOP_H + 70),
@@ -655,8 +673,8 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
         const auto& ir = *readout;
         line("t = " + n(ir.t) + "; h = " + n(ir.dt));
         line("Снимок обновляется каждые 0,5 с", Theme::muted);
-        line("ПРИТЯЖЕНИЕ В ПЛОСКОЙ МОДЕЛИ", Theme::accent);
-        line("a_j = G * M_j * dr / max(r*r; 1)");
+        line("НЬЮТОНОВСКОЕ ПРИТЯЖЕНИЕ", Theme::accent);
+        line("a_j = G * M_j * dr / max(r; 1)^3");
         line("dr = p_j - p; r*r = dr.x*dr.x + dr.y*dr.y");
         line("При r < 1 сила сглажена", Theme::muted);
         if (ir.source >= 0) {
@@ -664,7 +682,7 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
             line("G = " + n(ir.gc) + "; M_j = " + n(ir.sourceMass));
             line("dr = " + vectorText(ir.df));
             line("r*r = " + n(ir.df.squaredNorm()));
-            double denominator = std::max(ir.df.squaredNorm(), 1.0);
+            double denominator = std::pow(std::max(ir.df.norm(), 1.0), 3);
             for (int ax = 0; ax < 2; ++ax) {
                 line(std::string("a_j.") + "XY"[ax] + " = " + n(ir.gc) + " * " + n(ir.sourceMass));
                 line("  * (" + n(ir.df[ax]) + ") / " + n(denominator) + " = " + n(ir.pairAcceleration[ax]));
@@ -727,7 +745,7 @@ void Renderer::drawObjectPanel(const Simulation& sim, int bi,
     }
 }
 
-void Renderer::drawLeftFooter(bool isPause, bool isObs) const {
+void Renderer::drawLeftFooter(bool isPause, bool isObs, bool isStart) const {
     int top = GetScreenHeight() - PALETTE_H;
     Theme::surface(0, top, GROUP_W, PALETTE_H);
     Theme::drawText("СИМУЛЯЦИЯ", 16, top + 13, 14, Theme::muted);
@@ -735,7 +753,7 @@ void Renderer::drawLeftFooter(bool isPause, bool isObs) const {
     Rectangle reset = {10, static_cast<float>(top + 92), GROUP_W - 20.0f, 42};
     Theme::button(pause, false, !isObs);
     Theme::button(reset, false, !isObs);
-    Theme::centeredText(isPause ? "ПРОДОЛЖИТЬ"
+    Theme::centeredText(isPause ? (isStart ? "ЗАПУСТИТЬ" : "ПРОДОЛЖИТЬ")
                               : "ПАУЗА",
                         pause, 17, Theme::text);
     Theme::centeredText("СБРОС", reset, 17, Theme::text);
@@ -757,7 +775,7 @@ void Renderer::drawInfo(const Simulation& sim, const char* mn,
     Theme::fitText(status.c_str(), {16, 9, static_cast<float>(width - 417), 24},
                    17, Theme::text);
     Theme::fitText(isObs ? "НАБЛЮДАТЕЛЬ  ·  ПКМ или Esc — редактор  ·  HOME — центр камеры" :
-                    "РЕДАКТОР  ·  P пауза  ·  R сброс  ·  G сетка  ·  T траектории  ·  L подписи  ·  HOME камера",
+                    "РЕДАКТОР  ·  P пуск/пауза  ·  R сброс  ·  B блокнот  ·  F1 справка  ·  HOME камера",
                    {16, 37, static_cast<float>(width - 417), 20}, 13, Theme::muted);
     EndScissorMode();
     Rectangle saveButton = {static_cast<float>(width - 370), 12, 130, 39};
@@ -821,6 +839,7 @@ void Renderer::draw(const Simulation& sim, const char* mn,
     drawTrails();
     drawBodies(sim);
     EndMode2D();
+    if (lab) lab->drawScene(camera2D());
     drawBodyLabels(sim);
     if (sim.bodyCount() == 0) {
         Rectangle hint = {static_cast<float>(GROUP_W + sceneWidth / 2 - 200),
@@ -855,10 +874,11 @@ void Renderer::draw(const Simulation& sim, const char* mn,
     if (project(ax, screen)) Theme::drawText("Y", static_cast<int>(screen.x), static_cast<int>(screen.y), 17, Theme::muted);
     EndScissorMode();
     drawGroups(k, isObs);
-    drawLeftFooter(isPause, isObs);
+    drawLeftFooter(isPause, isObs, sim.time() == 0);
     drawControls(timeScale, mn, isObs);
-    drawObjectPanel(sim, bi, mi, isMi, isObs, readout);
+    if (!lab || !lab->coversProperties()) drawObjectPanel(sim, bi, mi, isMi, isObs, readout);
     drawInfo(sim, mn, isPause, isObs, message);
+    if (lab) lab->draw(sim, bi, isObs);
     if (sceneName != nullptr) {
         int cx = GetScreenWidth() / 2;
         int cy = GetScreenHeight() / 2;

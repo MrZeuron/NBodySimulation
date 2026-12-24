@@ -9,13 +9,34 @@
 namespace DisplayUnits {
     // Условная масса 1.0 в модели соответствует массе Солнца.
     constexpr double tonnesPerMassUnit = 1.98847e27;
-    // Масштаб для подписи скорости; на расчёт движения он не влияет.
-    constexpr double metersPerSecondPerSpeedUnit = 1.0e9 / 3600.0;
+    // Масштабы согласованы с G = 0,2 и гравитационной постоянной СИ.
+    constexpr double metersPerLengthUnit = 1.0e9;
+    constexpr double secondsPerTimeUnit = 1227.5879434011147;
+    constexpr double metersPerSecondPerSpeedUnit = metersPerLengthUnit / secondsPerTimeUnit;
+    constexpr double kilometersPerLengthUnit = 1.0e6;
+    inline double speedUnit(bool kilometersPerHour) {
+        return metersPerSecondPerSpeedUnit * (kilometersPerHour ? 3.6 : 1.0);
+    }
 
     inline double speedValue(double sceneSpeed, bool kilometersPerHour) {
         double val = sceneSpeed * metersPerSecondPerSpeedUnit;
         return kilometersPerHour ? val * 3.6 : val;
     }
+}
+
+// Для полей ввода сохраняем больше цифр, чем для коротких подписей.
+inline std::string editableNumber(double val) {
+    const char* names[] = {"", "тыс.", "млн", "млрд", "трлн", "квадрлн", "квинтлн",
+                          "секстлн", "септлн", "октлн", "нонилн", "децлн"};
+    int ix = 0;
+    while (std::abs(val) >= 1000 && ix < 11) { val /= 1000; ++ix; }
+    std::ostringstream s;
+    s << std::fixed << std::setprecision(12) << val;
+    std::string res = s.str();
+    while (res.back() == '0') res.pop_back();
+    if (res.back() == '.') res.pop_back();
+    if (ix > 0) res += std::string(" ") + names[ix];
+    return res;
 }
 
 inline std::string readableNumber(double val) {

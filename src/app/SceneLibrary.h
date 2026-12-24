@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../simulation/Simulation.h"
+#include "../lab/Construction.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -18,6 +19,8 @@ struct SceneBody {
 struct SceneData {
     std::string n;
     std::vector<SceneBody> bs;
+    std::vector<Construction> drawings{};
+    std::string notes{};
 };
 
 namespace SceneLibrary {

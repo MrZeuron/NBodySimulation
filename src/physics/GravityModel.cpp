@@ -20,7 +20,7 @@ double GravityModel::circularOrbitSpeed(double mc, double r) const {
         !std::isfinite(r) || r <= 0.0) {
         throw std::invalid_argument("Invalid orbit parameters");
     }
-    double speedSquared = gc * mc;
+    double speedSquared = gc * mc * r * r / std::pow(std::max(r, 1.0), 3);
     if (!std::isfinite(speedSquared)) {
         throw std::overflow_error("Orbit speed is not finite");
     }
@@ -65,10 +65,10 @@ double GravityModel::potentialEnergy(
             double pairEnergy;
             if (distanceSquared < 1.0) {
                 pairEnergy = gc * bs[i].mass() * bs[j].mass() *
-                             (distanceSquared - 1.0) / 2.0;
+                             (distanceSquared - 3.0) / 2.0;
             } else {
-                pairEnergy = gc * bs[i].mass() * bs[j].mass() *
-                             std::log(std::sqrt(distanceSquared));
+                pairEnergy = -gc * bs[i].mass() * bs[j].mass() /
+                             std::sqrt(distanceSquared);
             }
             energy += pairEnergy;
             if (!std::isfinite(energy)) {
@@ -97,7 +97,8 @@ double GravityModel::requireSquaredDistance(const VectorND& df) const {
 }
 
 double GravityModel::pairFactor(const VectorND& df) const {
-    return gc / std::max(requireSquaredDistance(df), 1.0);
+    double r = std::sqrt(std::max(requireSquaredDistance(df), 1.0));
+    return gc / (r * r * r);
 }
 
 VectorND GravityModel::accelerationFrom(const CelestialBody& b,
